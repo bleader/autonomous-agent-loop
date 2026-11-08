@@ -1,0 +1,156 @@
+#!/usr/bin/env bash
+# Tests loop.sh against tests/fake-agent.sh in throwaway git repos.
+set -uo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+failed=0
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
+
+# a tool directory with one-line prompts, so tests don't depend on the real ones
+tool=$(mktemp -d)
+cp "$root/loop.sh" "$tool/"
+mkdir "$tool/prompts"
+for p in common plan research write review; do echo "$p rules" > "$tool/prompts/$p.md"; done
+
+# setup [TASK...]: cd into a fresh project whose backlog holds the given lines
+setup() {
+  cd "$(mktemp -d)" || exit 1
+  git init -q
+  mkdir notes logs
+  echo goal > AGENTS.md
+  : > INBOX.md; : > JOURNAL.md; : > notes/INDEX.md; : > BACKLOG.md
+  for t in "$@"; do echo "$t" >> BACKLOG.md; done
+  printf 'logs/\nSTOP\n' > .gitignore
+  git add -A && git commit -qm init
+}
+
+run() { AGENT_CMD="$root/tests/fake-agent.sh" MODEL=test/model "$tool/loop.sh" > logs/loop.out 2>&1; status=$?; }
+
+commits() { git rev-list --count HEAD; }
+
+check() {
+  if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; failed=$((failed + 1)); fi
+}
+
+echo "# marks tasks done, one journal line and commit per session"
+setup "- [ ] [research] first" "- [ ] [write] second"
+MAX_SESSIONS=2 run
+check "first done" "grep -qxF -- '- [x] [research] first' BACKLOG.md"
+check "second done" "grep -qxF -- '- [x] [write] second' BACKLOG.md"
+check "2 journal lines" '[[ $(wc -l < JOURNAL.md) == 2 ]]'
+check "2 session commits" '[[ $(commits) == 3 ]]'
+check "exit 0" '[[ $status == 0 ]]'
+check "summary is last 3 non-empty lines" "grep -q 'line two line three line four$' JOURNAL.md && ! grep -q 'line one' JOURNAL.md"
+check "agent args" "grep -qF -- '-p --yolo -m test/model --max-turns 30' logs/fake-args.log"
+check "prompt has rules and task" "grep -qx 'research rules' logs/*-1.prompt && grep -qxF -- '- [ ] [research] first' logs/*-1.prompt"
+
+echo "# BLOCKED reply marks the task blocked"
+setup "- [ ] [write] block me"
+MAX_SESSIONS=1 run
+check "blocked" "grep -qxF -- '- [!] [write] block me' BACKLOG.md"
+
+echo "# unknown type is blocked without running the agent"
+setup "- [ ] [dance] wiggle"
+MAX_SESSIONS=1 run
+check "blocked" "grep -qxF -- '- [!] [dance] wiggle' BACKLOG.md"
+check "journaled" "grep -q 'unknown task type' JOURNAL.md"
+check "agent not run" '[[ ! -e logs/fake-args.log ]]'
+
+echo "# MAX_SESSIONS caps the run"
+setup "- [ ] [write] a" "- [ ] [write] b"
+MAX_SESSIONS=1 run
+check "second untouched" "grep -qxF -- '- [ ] [write] b' BACKLOG.md"
+
+echo "# non-empty inbox runs a plan session first"
+setup "- [ ] [write] a"
+echo "please cover X" > INBOX.md && git commit -qam inbox
+MAX_SESSIONS=1 run
+check "inbox cleared" '[[ ! -s INBOX.md ]]'
+check "backlog task untouched" "grep -qxF -- '- [ ] [write] a' BACKLOG.md"
+check "journaled" "grep -q 'process inbox' JOURNAL.md"
+
+echo "# too many open tasks triggers a prune"
+setup "- [ ] [write] a" "- [ ] [write] b" "- [ ] [write] c"
+MAX_OPEN=2 MAX_SESSIONS=1 run
+check "journaled" "grep -q 'prune backlog' JOURNAL.md"
+check "pruned" "! grep -q '^- \[ \]' BACKLOG.md"
+
+echo "# empty backlog asks plan, DONE stops the loop"
+setup
+MAX_SESSIONS=5 run
+check "one session" '[[ $(commits) == 2 ]]'
+check "exit 0" '[[ $status == 0 ]]'
+check "journaled" "grep -q 'backlog empty' JOURNAL.md"
+
+echo "# follow-up tasks appended by the agent survive marking"
+setup "- [ ] [write] add followup"
+MAX_SESSIONS=1 run
+check "done" "grep -qxF -- '- [x] [write] add followup' BACKLOG.md"
+check "followup queued" "grep -qxF -- '- [ ] [write] followup task' BACKLOG.md"
+
+echo "# 3 failures on one task mark it blocked"
+setup "- [ ] [write] crash" "- [ ] [write] after"
+MAX_SESSIONS=4 run
+check "crash blocked" "grep -qxF -- '- [!] [write] crash' BACKLOG.md"
+check "next task runs" "grep -qxF -- '- [x] [write] after' BACKLOG.md"
+
+echo "# 5 consecutive failures stop the loop"
+setup "- [ ] [write] crash a" "- [ ] [write] crash b"
+MAX_SESSIONS=10 run
+check "stopped after 5 sessions" '[[ $(commits) == 6 ]]'
+check "exit message" "grep -q '5 consecutive' logs/loop.out"
+check "exit 1" '[[ $status == 1 ]]'
+
+echo "# STOP file stops before any session"
+setup "- [ ] [write] a"
+touch STOP
+run
+check "no session" '[[ $(commits) == 1 ]]'
+
+echo "# edits to protected files are reverted, diff kept"
+setup "- [ ] [write] touch protected"
+MAX_SESSIONS=1 run
+check "AGENTS.md restored" '[[ $(cat AGENTS.md) == goal ]]'
+check "diff kept" 'grep -q hacked logs/*.protected.diff'
+check "journaled" "grep -q 'protected files' JOURNAL.md"
+
+echo "# uncommitted human edits are committed, not reverted"
+setup "- [ ] [write] a"
+echo "new goal" > AGENTS.md
+MAX_SESSIONS=1 run
+check "edit kept" '[[ $(cat AGENTS.md) == "new goal" ]]'
+check "committed" "git log --format=%s | grep -qx 'human edits'"
+
+echo "# a project prompt overrides the tool's and can add task types"
+setup "- [ ] [research] first" "- [ ] [dance] wiggle"
+mkdir prompts && echo "custom research" > prompts/research.md && echo "dance rules" > prompts/dance.md
+git add -A && git commit -qm prompts
+MAX_SESSIONS=2 run
+check "project prompt used" "grep -qx 'custom research' logs/*-1.prompt && ! grep -qx 'research rules' logs/*-1.prompt"
+check "tool common prompt used" "grep -qx 'common rules' logs/*-1.prompt"
+check "custom type runs" "grep -qxF -- '- [x] [dance] wiggle' BACKLOG.md"
+
+echo "# prompt files created by a session are removed, diff kept"
+setup "- [ ] [write] override prompt"
+MAX_SESSIONS=1 run
+check "override removed" '[[ ! -e prompts/review.md ]]'
+check "diff kept" 'grep -q sneaky logs/*.protected.diff'
+
+echo "# init creates a project the loop accepts once AGENTS.md is filled in"
+cd "$(mktemp -d)" || exit 1
+"$root/loop.sh" init p > /dev/null
+check "project created" '[[ -f p/AGENTS.md && -f p/BACKLOG.md && -f p/book/book.toml && $(git -C p rev-list --count HEAD) == 1 ]]'
+check "init refuses a non-empty dir" '! "$root/loop.sh" init p 2> /dev/null'
+check "template AGENTS.md is refused" '! (cd p && MODEL=x MAX_SESSIONS=0 "$root/loop.sh" 2> /dev/null)'
+echo "real goal" > p/AGENTS.md
+check "filled-in project accepted" '(cd p && MODEL=x MAX_SESSIONS=0 "$root/loop.sh")'
+
+echo "# broken book build queues a review task"
+setup "- [ ] [write] a"
+mkdir book bin && touch book/book.toml
+printf '#!/bin/sh\necho "2026 [ERROR] boom"\nexit 1\n' > bin/mdbook && chmod +x bin/mdbook
+git add -A && git commit -qm book
+PATH="$PWD/bin:$PATH" MAX_SESSIONS=1 run
+check "review queued" "grep -qxF -- '- [ ] [review] fix book build: 2026 [ERROR] boom' BACKLOG.md"
+
+echo
+(( failed == 0 )) && echo "all passed" || { echo "$failed failed"; exit 1; }
