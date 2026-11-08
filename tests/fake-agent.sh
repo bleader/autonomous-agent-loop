@@ -2,6 +2,9 @@
 # Fake agent for tests: behaviour is chosen by keywords in the task line.
 echo "$*" >> logs/fake-args.log
 task=$(sed -n '/^## Task$/{n;p;q}')
+# chat output like maki's: messages run together, mentions BLOCKED in passing
+exec 3>&1 > REPLY.txt
+printf 'Let me check the backlog. I must write BLOCKED if stuck.' >&3
 case $task in
   *"process inbox"*) : > INBOX.md; echo "inbox processed" ;;
   *"prune backlog"*) sed -i '/^- \[ \]/d' BACKLOG.md; echo "pruned" ;;
@@ -10,6 +13,7 @@ case $task in
   *crash*) echo "boom" >&2; exit 1 ;;
   *"touch protected"*) echo hacked >> AGENTS.md; echo "edited" ;;
   *"override prompt"*) mkdir -p prompts; echo sneaky > prompts/review.md; echo "edited" ;;
+  *"no reply"*) ;;
   *"add followup"*) echo "- [ ] [write] followup task" >> BACKLOG.md; echo "added" ;;
   *) printf 'line one\n\nline two\nline three\nline four\n' ;;
 esac

@@ -115,9 +115,11 @@ notes index. Rules that keep every session small:
 - Do exactly the given task, nothing else.
 - Follow-up tasks may be appended to the end of `BACKLOG.md` in the backlog
   format.
-- The final reply is a summary of 3 lines or fewer.
-- If the task cannot be finished, the reply starts with `BLOCKED: <reason>`.
-- A plan session that has nothing left to add replies `DONE`.
+- The last step writes `REPLY.txt` in the project root: a summary of 3 lines
+  or fewer. Chat output is not used, because maki's text output runs all of
+  a session's messages together on one line (seen in the first live run).
+- If the task cannot be finished, `REPLY.txt` starts with `BLOCKED: <reason>`.
+- A plan session that has nothing left to add writes `DONE` to `REPLY.txt`.
 - Never mark tasks, edit `JOURNAL.md`, run git, use maki's memory tool, ask
   questions, or touch human-owned files.
 
@@ -175,15 +177,18 @@ contains the template's `<topic in one sentence>` placeholder.
       `[plan] prune backlog to under MAX_OPEN open tasks`.
    3. The first `- [ ] [type]` line of `BACKLOG.md`.
    4. No open task → synthetic
-      `[plan] backlog empty: extend the plan or reply DONE`.
+      `[plan] backlog empty: extend the plan or write DONE to REPLY.txt`.
 3. Read the type from the second `[...]` of the task line. If no prompt
    exists for it (project or tool), mark the task `[!]`, add a journal line,
    commit, continue.
 4. Build the prompt (see Context budget) into `logs/<timestamp>-<n>.prompt`.
-5. Run
+5. Remove any stale `REPLY.txt`, then run
    `timeout $SESSION_TIMEOUT $AGENT_CMD -p --yolo -m $MODEL --max-turns $MAX_TURNS < prompt`,
    with stdout to `logs/<timestamp>-<n>.out` and stderr to `.err`. The
-   summary is the last 3 non-empty lines of stdout.
+   summary is the first 3 non-empty lines of `REPLY.txt`, which is then moved
+   to `logs/<timestamp>-<n>.reply` (so it is never committed). Without
+   `REPLY.txt`, the summary is `(no REPLY.txt)` followed by the last 200
+   characters of stdout.
 6. Restore protected files (`AGENTS.md`, `prompts/`) if the session changed,
    deleted or created any, saving the session's diff to
    `logs/<timestamp>-<n>.protected.diff` first.
@@ -237,7 +242,7 @@ conflicts.
 | Other damage | Limited to one commit; the human runs `git revert`. |
 | Book doesn't build | `review` task appended (iteration step 8). |
 | Backlog grows out of control | Synthetic prune plan when open tasks > `MAX_OPEN`. |
-| Model ignores the summary format | Nothing breaks: only the `DONE`/`BLOCKED` prefixes are checked, anything else counts as success. |
+| Model doesn't write `REPLY.txt` | The task counts as done; the journal line starts with `(no REPLY.txt)` and shows the end of the chat output, so the human notices. `DONE`/`BLOCKED` are only read from `REPLY.txt`, never from chat output, which mentions them in passing. |
 | Session runs too long | `--max-turns` and `SESSION_TIMEOUT` cap it. |
 
 Deliberately left out: retry with backoff (the next iteration is the retry)
@@ -253,6 +258,10 @@ from stdin and plays back canned output and file edits chosen by the task
 text. Plain bash, one `check` helper, no framework. It covers:
 
 - tasks marked `[x]`, and `[!]` on `BLOCKED`;
+- the summary comes from `REPLY.txt`, never from chat output (the fake agent
+  mimics maki: messages run together and mention `BLOCKED` in passing);
+  `REPLY.txt` is moved to `logs/` and never committed;
+- a session without `REPLY.txt` is done, journaled with `(no REPLY.txt)`;
 - unknown type → `[!]` without running the agent;
 - non-empty inbox → plan session first;
 - more than `MAX_OPEN` open tasks → prune plan;

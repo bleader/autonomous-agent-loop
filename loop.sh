@@ -52,7 +52,7 @@ pick_task() {
   if grep -q '[^[:space:]]' INBOX.md; then echo "- [ ] [plan] process inbox"
   elif (( open > MAX_OPEN )); then echo "- [ ] [plan] prune backlog to under $MAX_OPEN open tasks"
   elif (( open > 0 )); then grep -m1 "$OPEN" BACKLOG.md
-  else echo "- [ ] [plan] backlog empty: extend the plan or reply DONE"
+  else echo "- [ ] [plan] backlog empty: extend the plan or write DONE to REPLY.txt"
   fi
 }
 
@@ -108,10 +108,17 @@ while (( n++ < MAX_SESSIONS )); do
 
   log=logs/$(date +%Y%m%d-%H%M%S)-$n
   build_prompt > "$log.prompt"
+  rm -f REPLY.txt
   timeout "$SESSION_TIMEOUT" "$AGENT_CMD" -p --yolo -m "$MODEL" --max-turns "$MAX_TURNS" \
     < "$log.prompt" > "$log.out" 2> "$log.err"
   rc=$?
-  summary=$(grep -v '^[[:space:]]*$' "$log.out" | tail -n 3)
+  # the summary comes from REPLY.txt: maki's chat output runs all messages together
+  if [[ -s REPLY.txt ]]; then
+    summary=$(grep -v '^[[:space:]]*$' REPLY.txt | head -n 3)
+  else
+    summary="(no REPLY.txt) $(tail -c 200 "$log.out")"
+  fi
+  [[ -e REPLY.txt ]] && mv REPLY.txt "$log.reply"
   restore_protected "$log"
 
   finished=

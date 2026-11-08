@@ -39,7 +39,9 @@ check "second done" "grep -qxF -- '- [x] [write] second' BACKLOG.md"
 check "2 journal lines" '[[ $(wc -l < JOURNAL.md) == 2 ]]'
 check "2 session commits" '[[ $(commits) == 3 ]]'
 check "exit 0" '[[ $status == 0 ]]'
-check "summary is last 3 non-empty lines" "grep -q 'line two line three line four$' JOURNAL.md && ! grep -q 'line one' JOURNAL.md"
+check "summary is first 3 non-empty lines of REPLY.txt" "grep -q 'line one line two line three$' JOURNAL.md && ! grep -q 'line four' JOURNAL.md"
+check "chat output not journaled" "! grep -q 'Let me check' JOURNAL.md"
+check "REPLY.txt moved to logs, not committed" "[[ ! -e REPLY.txt ]] && ls logs/*-1.reply > /dev/null && ! git ls-files --error-unmatch REPLY.txt 2> /dev/null"
 check "agent args" "grep -qF -- '-p --yolo -m test/model --max-turns 30' logs/fake-args.log"
 check "prompt has rules and task" "grep -qx 'research rules' logs/*-1.prompt && grep -qxF -- '- [ ] [research] first' logs/*-1.prompt"
 
@@ -47,6 +49,12 @@ echo "# BLOCKED reply marks the task blocked"
 setup "- [ ] [write] block me"
 MAX_SESSIONS=1 run
 check "blocked" "grep -qxF -- '- [!] [write] block me' BACKLOG.md"
+
+echo "# a session without REPLY.txt counts as done, journal shows the chat tail"
+setup "- [ ] [write] no reply"
+MAX_SESSIONS=1 run
+check "done" "grep -qxF -- '- [x] [write] no reply' BACKLOG.md"
+check "journaled" "grep -q '(no REPLY.txt) .*Let me check' JOURNAL.md"
 
 echo "# unknown type is blocked without running the agent"
 setup "- [ ] [dance] wiggle"

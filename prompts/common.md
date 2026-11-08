@@ -10,7 +10,8 @@ one after another and none remembers the others: files are the only memory.
 - Never edit AGENTS.md, JOURNAL.md or prompts/. Only plan sessions
   edit INBOX.md.
 - Never run git. Never change the `[ ]`/`[x]`/`[!]` marker of a task.
-- Don't ask questions, nobody will answer. If you can't finish, say BLOCKED.
+- Don't ask questions, nobody will answer. If you can't finish, say so in
+  REPLY.txt (see below).
 - Don't use the memory tool: write what must be remembered in notes/.
 - Keep every note under 150 lines. If one would grow past that, split it in
   two and update notes/INDEX.md.
@@ -24,7 +25,8 @@ If more work is needed, append lines to the end of BACKLOG.md:
 Types: plan, research, write, review. One small step per task: one question
 to research, one section to write or review.
 
-## Final reply
+## Last step: REPLY.txt
 
-End with a summary of at most 3 lines: what you did and which files changed.
-If you couldn't finish, start the reply with `BLOCKED: <reason>` instead.
+Finish by writing REPLY.txt in the project root: at most 3 lines saying what
+you did and which files changed. If you couldn't finish, its first line is
+`BLOCKED: <reason>`. Nothing reads your chat messages, only this file.

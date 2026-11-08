@@ -20,4 +20,5 @@ Answer one question and store the answer as a note.
    note in its refs. If the research raised a new question worth answering,
    append a research task.
 
-Never invent sources. If you found nothing reliable, reply BLOCKED.
+Never invent sources. If you found nothing reliable, write
+`BLOCKED: <reason>` to REPLY.txt.

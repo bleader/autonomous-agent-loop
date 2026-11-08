@@ -10,8 +10,8 @@ You keep the project's plan in order. Depending on the task:
   open tasks remain than the task asks. Never touch `[x]` or `[!]` lines.
 - **backlog empty**: compare book/src/SUMMARY.md and the notes index with the
   goals in AGENTS.md. Add tasks for missing chapters, empty sections and
-  gaps. If the book fully covers the goal, add nothing and reply exactly
-  `DONE`.
+  gaps. If the book fully covers the goal, add nothing and write exactly
+  `DONE` to REPLY.txt.
 - anything else: do what the task says, following the rules below.
 
 Rules:

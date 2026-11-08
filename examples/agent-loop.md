@@ -9,6 +9,10 @@ state in files (backlog, notes, journal) instead of in the model's context.
 The book explains how and why such a loop works, and how to make it work
 well with small local models.
 
+The tool's source is in ~/agent-loop (loop.sh, prompts/, template/,
+docs/superpowers/specs/). Read it to describe the loop accurately; never
+edit anything there.
+
 ## Questions to cover
 
 - Why short sessions: context limits of small models, drift in long sessions.
