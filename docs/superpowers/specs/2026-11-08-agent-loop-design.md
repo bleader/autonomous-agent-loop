@@ -70,9 +70,11 @@ file names in `prompts/` other than `common.md`: `plan`, `research`, `write`,
 1. `prompts/common.md`
 2. `prompts/<type>.md`
 3. `## Task` + the task line
-4. `## Goal` + `AGENTS.md`
-5. `## Notes index` + `notes/INDEX.md`
-6. `## Recent journal` + last 20 lines of `JOURNAL.md`
+4. `## Notes index` + `notes/INDEX.md`
+5. `## Recent journal` + last 20 lines of `JOURNAL.md`
+
+`AGENTS.md` is not included: maki puts it in its system prompt by itself
+(checked with `maki prompt`), so adding it again would waste context.
 
 The session opens only the files in `refs:` and whatever it picks from the
 notes index. Rules that keep every session small:
@@ -122,6 +124,9 @@ Settings (environment variables):
 ### One iteration
 
 1. Stop if a `STOP` file exists or `MAX_SESSIONS` is reached.
+   Then commit any uncommitted changes as `human edits`, so edits you made
+   between sessions are recorded and become the baseline that step 6
+   restores to.
 2. Pick the task, first match wins:
    1. `INBOX.md` has non-whitespace content → synthetic `[plan] process inbox`.
    2. More than `MAX_OPEN` open tasks → synthetic
@@ -132,12 +137,13 @@ Settings (environment variables):
 3. Read the type from the second `[...]` of the task line. If
    `prompts/<type>.md` doesn't exist, mark the task `[!]`, add a journal line,
    commit, continue.
-4. Build the prompt (see Context budget) into a temp file.
+4. Build the prompt (see Context budget) into `logs/<timestamp>-<n>.prompt`.
 5. Run
    `timeout $SESSION_TIMEOUT $AGENT_CMD -p --yolo -m $MODEL --max-turns $MAX_TURNS < prompt`,
-   with full output to `logs/<n>.log`. The summary is the last 3 lines of the
-   output.
-6. Restore protected files if they changed (Failure handling).
+   with stdout to `logs/<timestamp>-<n>.out` and stderr to `.err`. The
+   summary is the last 3 non-empty lines of stdout.
+6. Restore protected files if they changed, saving the session's diff to
+   `logs/<timestamp>-<n>.protected.diff` first (Failure handling).
 7. Handle the result:
    - non-zero exit → leave the task open, count a failure;
    - summary starts with `DONE` → add a journal line, commit, exit;
@@ -153,6 +159,9 @@ Settings (environment variables):
 Marking a task finds the first line that matches the task line exactly (fixed
 string, awk) and swaps its state marker. Synthetic tasks aren't in the
 backlog, so marking them does nothing.
+
+Exit status: 0 when the loop stops on `DONE`, `STOP` or `MAX_SESSIONS`; 1
+after 5 consecutive agent failures or when a required file is missing.
 
 ### Usage
 
@@ -192,9 +201,12 @@ text. Plain bash with `set -e` and asserts. It covers:
 - non-empty inbox → plan session first;
 - more than `MAX_OPEN` open tasks → prune plan;
 - empty backlog → plan; `DONE` stops the loop;
-- edits to protected files are reverted, with a journal warning;
-- 3 consecutive failures on a task → `[!]`; 5 overall → exit;
-- `STOP` file and `MAX_SESSIONS` stop the loop;
+- edits to protected files are reverted, with a journal warning and a
+  saved diff;
+- uncommitted human edits are committed as `human edits`, not reverted;
+- 3 consecutive failures on a task → `[!]`; 5 overall → exit 1;
+- `STOP` file and `MAX_SESSIONS` stop the loop with exit 0;
+- a broken mdbook build queues a review task (fake `mdbook` on `PATH`);
 - exactly one commit and one journal line per session.
 
 **Prompts:** live smoke run with a local model on the dogfooding topic. It
