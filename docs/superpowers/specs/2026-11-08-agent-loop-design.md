@@ -9,8 +9,9 @@ model iterate autonomously on a research/writing topic through many short,
 independent sessions. State lives in files, the human follows progress through
 git and a journal, and the output is an mdbook ready for publication.
 
-First topic (dogfooding): how to build such a continuous agent loop with small
-sessions for small-context models.
+The tool is reused for many research topics. The first one (dogfooding) is how
+to build such a continuous agent loop with small sessions for small-context
+models.
 
 ## Decisions
 
@@ -19,8 +20,37 @@ sessions for small-context models.
 - **Human loop:** files + git. No blocking checkpoints, no digest sessions.
 - **Architecture:** single loop over a backlog of typed tasks. The task type
   selects a short, dedicated prompt.
+- **Tool and projects are separate repos.** This repo is the tool, cloned once
+  on the research machine. Each research topic is its own git repo created
+  with `loop.sh init`. Projects hold only research content; fixes to the loop
+  or the default prompts reach every project with a `git pull` of the tool.
+- **Where it runs:** a separate research machine with only maki, git, bash and
+  optionally mdbook. Development and tests (with a fake agent) happen
+  elsewhere; only the live smoke run needs that machine.
 
-## File layout
+## Layout
+
+Tool repo (this one):
+
+```
+loop.sh            # the loop, plus `loop.sh init DIR`
+prompts/
+  common.md        # rules shared by all sessions
+  plan.md research.md write.md review.md
+template/          # copied into each new project by `init`
+  AGENTS.md        # skeleton the human fills in
+  BACKLOG.md       # one seed plan task
+  INBOX.md JOURNAL.md notes/INDEX.md
+  book/book.toml book/src/SUMMARY.md book/src/introduction.md
+  .gitignore       # logs/, STOP, book/book/
+examples/
+  agent-loop.md    # filled-in AGENTS.md for the first topic
+tests/
+  test_loop.sh
+  fake-agent.sh
+```
+
+Project repo (one per topic):
 
 ```
 AGENTS.md          # human-owned: topic, goals, audience, style, constraints
@@ -31,25 +61,22 @@ notes/
   INDEX.md         # one line per note: "notes/x.md — one-line summary"
   *.md             # agent memory: one topic/source per file, ≤ ~150 lines
 book/              # mdbook project
-  book.toml
-  src/SUMMARY.md
-  src/*.md
-prompts/
-  common.md        # rules shared by all sessions
-  plan.md research.md write.md review.md
-logs/              # full agent output per session, git-ignored
-loop.sh
-tests/
-  test_loop.sh
-  fake-agent.sh
+prompts/           # optional: project overrides of the tool's prompts
+logs/              # prompt and output of every session, git-ignored
 ```
 
-Ownership:
+Ownership in a project:
 
 - Human: `AGENTS.md`, `INBOX.md` (plan sessions clear it), `prompts/`.
 - Loop: `BACKLOG.md`, `JOURNAL.md`, `notes/`, `book/src/`.
-- `loop.sh` restores `AGENTS.md`, `prompts/` and `loop.sh` if a session
-  modifies them.
+- `loop.sh` restores `AGENTS.md` and `prompts/` if a session modifies them.
+
+### Prompt lookup
+
+For each prompt (`common` and the task type), `loop.sh` uses the project's
+`prompts/<name>.md` if it exists, otherwise the tool's. A project can adapt
+one prompt, or add a new task type by adding `prompts/<newtype>.md`, without
+forking the tool.
 
 ### Backlog format
 
@@ -60,15 +87,15 @@ One task per line:
 ```
 
 States: `[ ]` open, `[x]` done, `[!]` blocked or failed. Valid types are the
-file names in `prompts/` other than `common.md`: `plan`, `research`, `write`,
-`review`. The `refs:` part is optional.
+prompt names available (tool or project) other than `common`: by default
+`plan`, `research`, `write`, `review`. The `refs:` part is optional.
 
 ## Context budget
 
 `loop.sh` assembles each prompt, so small models need not explore:
 
-1. `prompts/common.md`
-2. `prompts/<type>.md`
+1. common prompt
+2. prompt for the task type
 3. `## Task` + the task line
 4. `## Notes index` + `notes/INDEX.md`
 5. `## Recent journal` + last 20 lines of `JOURNAL.md`
@@ -91,16 +118,17 @@ notes index. Rules that keep every session small:
 - The final reply is a summary of 3 lines or fewer.
 - If the task cannot be finished, the reply starts with `BLOCKED: <reason>`.
 - A plan session that has nothing left to add replies `DONE`.
-- Never mark tasks, edit `JOURNAL.md`, run git, or touch human-owned files.
+- Never mark tasks, edit `JOURNAL.md`, run git, use maki's memory tool, ask
+  questions, or touch human-owned files.
 
 ## Task types
 
 | Type | Reads | Writes | Typical follow-ups |
 |---|---|---|---|
 | `plan` | `INBOX.md`, `BACKLOG.md`, `book/src/SUMMARY.md` | Turns inbox entries into tasks and clears the inbox; reorders and prunes the backlog; keeps the book outline in `SUMMARY.md` current, with stub files | research/write tasks for empty sections |
-| `research` | the question, refs notes, web/files if maki's tools allow it | Creates or updates a note with its sources; updates `notes/INDEX.md` | more research, or `write` once a section has enough material |
+| `research` | the question, refs notes, the web (maki's `websearch`/`webfetch`) and files | Creates or updates a note with its sources; updates `notes/INDEX.md` | more research, or `write` once a section has enough material |
 | `write` | one target section, its refs notes | Writes or updates that one section in `book/src/` | one `review` of that section |
-| `review` | one section, its notes, style rules in `AGENTS.md` | Fixes small problems in place | `research` for factual gaps, `write` for structural rewrites, nothing if the section is fine |
+| `review` | one section, its notes, style rules in `AGENTS.md` | Fixes small problems in place; also fixes book build errors | `research` for factual gaps, `write` for structural rewrites, nothing if the section is fine |
 
 Plan sessions are never queued by the human. `loop.sh` inserts them
 (see task selection).
@@ -108,9 +136,17 @@ Plan sessions are never queued by the human. `loop.sh` inserts them
 ## `loop.sh`
 
 Bash; depends only on the agent CLI, git and coreutils (and optionally
-`mdbook`).
+`mdbook`). It finds the tool directory from its own path (symlinks resolved)
+and works on the current directory as the project.
 
-Settings (environment variables):
+### `loop.sh init DIR`
+
+Refuses a non-empty `DIR`. Otherwise copies `template/` into `DIR`, runs
+`git init` and commits it as `init from agent-loop`.
+
+### Run settings
+
+Environment variables:
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -121,64 +157,83 @@ Settings (environment variables):
 | `SESSION_TIMEOUT` | 20m | `timeout` per session |
 | `MAX_OPEN` | 40 | open-task count that triggers pruning |
 
+### Startup checks
+
+Exit 1 with a message if `AGENTS.md`, `BACKLOG.md`, `INBOX.md` or
+`JOURNAL.md` is missing (not a project directory), or if `AGENTS.md` still
+contains the template's `<topic in one sentence>` placeholder.
+
 ### One iteration
 
 1. Stop if a `STOP` file exists or `MAX_SESSIONS` is reached.
-   Then commit any uncommitted changes as `human edits`, so edits you made
+   Then commit any uncommitted changes as `human edits`, so edits made
    between sessions are recorded and become the baseline that step 6
    restores to.
 2. Pick the task, first match wins:
    1. `INBOX.md` has non-whitespace content → synthetic `[plan] process inbox`.
    2. More than `MAX_OPEN` open tasks → synthetic
-      `[plan] prune backlog to under MAX_OPEN tasks`.
+      `[plan] prune backlog to under MAX_OPEN open tasks`.
    3. The first `- [ ] [type]` line of `BACKLOG.md`.
    4. No open task → synthetic
       `[plan] backlog empty: extend the plan or reply DONE`.
-3. Read the type from the second `[...]` of the task line. If
-   `prompts/<type>.md` doesn't exist, mark the task `[!]`, add a journal line,
+3. Read the type from the second `[...]` of the task line. If no prompt
+   exists for it (project or tool), mark the task `[!]`, add a journal line,
    commit, continue.
 4. Build the prompt (see Context budget) into `logs/<timestamp>-<n>.prompt`.
 5. Run
    `timeout $SESSION_TIMEOUT $AGENT_CMD -p --yolo -m $MODEL --max-turns $MAX_TURNS < prompt`,
    with stdout to `logs/<timestamp>-<n>.out` and stderr to `.err`. The
    summary is the last 3 non-empty lines of stdout.
-6. Restore protected files if they changed, saving the session's diff to
-   `logs/<timestamp>-<n>.protected.diff` first (Failure handling).
+6. Restore protected files (`AGENTS.md`, `prompts/`) if the session changed,
+   deleted or created any, saving the session's diff to
+   `logs/<timestamp>-<n>.protected.diff` first.
 7. Handle the result:
    - non-zero exit → leave the task open, count a failure;
-   - summary starts with `DONE` → add a journal line, commit, exit;
-   - summary starts with `BLOCKED` → mark `[!]`;
+   - summary has a line starting with `DONE` → add a journal line, commit,
+     exit;
+   - summary has a line starting with `BLOCKED` → mark `[!]`;
    - otherwise → mark `[x]`.
-8. After `write` and `plan` sessions, if `mdbook` is installed, run
-   `mdbook build book`. On failure, append
+8. After `write` and `plan` sessions, if `book/book.toml` exists and `mdbook`
+   is installed, run `mdbook build book`. On failure, append
    `- [ ] [review] fix book build: <first error line>` to the backlog.
 9. Append `YYYY-MM-DD HH:MM [type] <task> — <summary>` to `JOURNAL.md`.
-10. `git add -A && git commit -m "<task line>"`. Every session makes exactly
-    one commit.
+10. `git add -A && git commit -m "<task>"`. Every session makes exactly one
+    commit.
 
 Marking a task finds the first line that matches the task line exactly (fixed
 string, awk) and swaps its state marker. Synthetic tasks aren't in the
 backlog, so marking them does nothing.
 
 Exit status: 0 when the loop stops on `DONE`, `STOP` or `MAX_SESSIONS`; 1
-after 5 consecutive agent failures or when a required file is missing.
+after 5 consecutive agent failures or when a startup check fails.
 
-### Usage
+## Usage
 
 ```
-MODEL=ollama/qwen3 ./loop.sh     # run
-tail -f JOURNAL.md               # follow
-git log --oneline                # review per-session changes
-$EDITOR INBOX.md                 # steer; picked up next iteration
-touch STOP                       # stop after current session
+git clone <tool repo> ~/agent-loop                # once per machine
+~/agent-loop/loop.sh init ~/research/topic-a      # new project
+cd ~/research/topic-a && $EDITOR AGENTS.md book/book.toml
+MODEL=ollama/qwen3 ~/agent-loop/loop.sh           # run, inside tmux
+tail -f JOURNAL.md                                # follow
+git log --oneline                                 # review per-session changes
+$EDITOR INBOX.md                                  # steer; picked up next iteration
+touch STOP                                        # stop after current session
 ```
+
+Projects share the local model, so several projects run one after another
+(a shell `for` loop over project directories), not in parallel.
+
+Deliberately left out: pushing to a remote after each commit. Following over
+SSH is enough for now, and inbox steering through git would bring merge
+conflicts.
 
 ## Failure handling
 
 | Failure | Handling |
 |---|---|
-| Agent crash or timeout | Task stays open. 3 consecutive failures on the same task → mark `[!]`. 5 consecutive failures overall → exit (model server likely down). |
-| Session edits `AGENTS.md`, `prompts/` or `loop.sh` | `git checkout` those paths, add a warning to the journal, then commit. |
+| Agent crash or timeout | Task stays open. 3 consecutive failures on the same task → mark `[!]`. 5 consecutive failures overall → exit 1 (model server likely down). |
+| Session edits, deletes or creates files under `AGENTS.md` or `prompts/` | Each changed file is restored from HEAD (or removed if new), the diff is saved in `logs/`, a warning goes to the journal, then the commit. |
+| Session edits the tool repo through an absolute path | Not guarded: the tool lives outside the project. `git status` in the tool repo shows it. |
 | Other damage | Limited to one commit; the human runs `git revert`. |
 | Book doesn't build | `review` task appended (iteration step 8). |
 | Backlog grows out of control | Synthetic prune plan when open tasks > `MAX_OPEN`. |
@@ -191,26 +246,33 @@ write→review ping-pong that pruning doesn't absorb).
 
 ## Testing
 
-**`loop.sh` logic:** `tests/test_loop.sh` runs `loop.sh` in a temporary git
-repo with `AGENT_CMD=tests/fake-agent.sh`. The fake agent reads the prompt
+**`loop.sh` logic:** `tests/test_loop.sh` builds a throwaway tool directory
+(a copy of `loop.sh` with one-line prompts) and runs it in throwaway project
+repos with `AGENT_CMD=tests/fake-agent.sh`. The fake agent reads the prompt
 from stdin and plays back canned output and file edits chosen by the task
-text. Plain bash with `set -e` and asserts. It covers:
+text. Plain bash, one `check` helper, no framework. It covers:
 
 - tasks marked `[x]`, and `[!]` on `BLOCKED`;
-- unknown type → `[!]`;
+- unknown type → `[!]` without running the agent;
 - non-empty inbox → plan session first;
 - more than `MAX_OPEN` open tasks → prune plan;
 - empty backlog → plan; `DONE` stops the loop;
-- edits to protected files are reverted, with a journal warning and a
-  saved diff;
+- follow-up tasks appended by the agent survive marking;
+- edits to `AGENTS.md` are reverted, with a journal warning and a saved diff;
+- prompt files created by a session are removed, with a saved diff;
 - uncommitted human edits are committed as `human edits`, not reverted;
+- project prompts override the tool's and can add task types;
 - 3 consecutive failures on a task → `[!]`; 5 overall → exit 1;
 - `STOP` file and `MAX_SESSIONS` stop the loop with exit 0;
 - a broken mdbook build queues a review task (fake `mdbook` on `PATH`);
+- `init` creates a project from the real template, refuses a non-empty
+  directory, and the loop refuses the unedited template `AGENTS.md` but
+  accepts it once filled in;
 - exactly one commit and one journal line per session.
 
-**Prompts:** live smoke run with a local model on the dogfooding topic. It
-counts as working after ~20 sessions if:
+**Prompts:** live smoke run on the research machine with its local model, on
+a project created from `examples/agent-loop.md`. It counts as working after
+~20 sessions if:
 
 - `mdbook build book` succeeds;
 - notes cite sources;
