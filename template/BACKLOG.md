@@ -1,0 +1,1 @@
+- [ ] [plan] draft the book outline in book/src/SUMMARY.md from the goals in AGENTS.md, with stub files, and queue research tasks for the first chapters
