@@ -1,0 +1,138 @@
+#!/usr/bin/env bash
+# Autonomous agent loop: runs one short agent session per backlog task in the
+# current directory (a project created with `loop.sh init DIR`).
+# Design: docs/superpowers/specs/2026-11-08-agent-loop-design.md
+set -uo pipefail
+
+TOOL=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+
+if [[ ${1:-} == init ]]; then
+  dir=${2:?usage: loop.sh init DIR}
+  [[ -e $dir && -n $(ls -A "$dir") ]] && { echo "$dir is not empty" >&2; exit 1; }
+  mkdir -p "$dir" && cp -r "$TOOL/template/." "$dir" && cd "$dir" \
+    && git init -q && git add -A && git commit -qm "init from agent-loop" || exit 1
+  echo "created $dir: describe the topic in AGENTS.md, then run loop.sh from there"
+  exit 0
+fi
+
+AGENT_CMD=${AGENT_CMD:-maki}
+MODEL=${MODEL:?set MODEL to a provider/model spec, e.g. ollama/qwen3}
+MAX_TURNS=${MAX_TURNS:-30}
+MAX_SESSIONS=${MAX_SESSIONS:-50}
+SESSION_TIMEOUT=${SESSION_TIMEOUT:-20m}
+MAX_OPEN=${MAX_OPEN:-40}
+PROTECTED=(AGENTS.md prompts)
+OPEN='^- \[ \] \['
+
+for f in AGENTS.md BACKLOG.md INBOX.md JOURNAL.md; do
+  [[ -e $f ]] || { echo "missing $f: run loop.sh from a project created with loop.sh init" >&2; exit 1; }
+done
+grep -q '<topic in one sentence>' AGENTS.md && { echo "describe the topic in AGENTS.md first" >&2; exit 1; }
+mkdir -p logs notes
+touch notes/INDEX.md
+
+journal() { echo "$(date '+%Y-%m-%d %H:%M') $*" >> JOURNAL.md; }
+
+commit() { git add -A && git commit -qm "$1"; }
+
+# prompt_file TYPE: the project's own prompt if it has one, else the tool's
+prompt_file() {
+  if [[ -f prompts/$1.md ]]; then echo "prompts/$1.md"; else echo "$TOOL/prompts/$1.md"; fi
+}
+
+# mark TASK STATE: set the marker of the first backlog line equal to TASK
+mark() {
+  T=$1 S=$2 awk '!done && $0 == ENVIRON["T"] { $0 = "- [" ENVIRON["S"] "]" substr($0, 6); done = 1 } 1' \
+    BACKLOG.md > BACKLOG.md.tmp && mv BACKLOG.md.tmp BACKLOG.md
+}
+
+pick_task() {
+  local open
+  open=$(grep -c "$OPEN" BACKLOG.md)
+  if grep -q '[^[:space:]]' INBOX.md; then echo "- [ ] [plan] process inbox"
+  elif (( open > MAX_OPEN )); then echo "- [ ] [plan] prune backlog to under $MAX_OPEN open tasks"
+  elif (( open > 0 )); then grep -m1 "$OPEN" BACKLOG.md
+  else echo "- [ ] [plan] backlog empty: extend the plan or reply DONE"
+  fi
+}
+
+# build_prompt: AGENTS.md is left out because maki loads it on its own
+build_prompt() {
+  cat "$(prompt_file common)" "$(prompt_file "$type")"
+  printf '\n## Task\n%s\n' "$task"
+  printf '\n## Notes index\n'
+  cat notes/INDEX.md
+  printf '\n## Recent journal\n'
+  tail -n 20 JOURNAL.md
+}
+
+# restore_protected LOG: undo session edits to human-owned files, keeping a diff
+restore_protected() {
+  local changed f
+  changed=$(git status --porcelain -uall -- "${PROTECTED[@]}" | cut -c4-)
+  [[ -z $changed ]] && return
+  while read -r f; do
+    if git cat-file -e "HEAD:$f" 2> /dev/null; then
+      git diff HEAD -- "$f"
+      git checkout HEAD -- "$f"
+    else
+      git diff --no-index /dev/null "$f"
+      rm -f "$f"
+    fi
+  done <<< "$changed" > "$1.protected.diff"
+  journal "[warn] session edited protected files, restored (diff in $1.protected.diff)"
+}
+
+# check_book: queue a review task when the mdbook build breaks
+check_book() {
+  [[ -f book/book.toml ]] && command -v mdbook > /dev/null || return 0
+  local out
+  out=$(mdbook build book 2>&1) && return
+  echo "- [ ] [review] fix book build: $(grep -m1 -i error <<< "$out" || head -n1 <<< "$out")" >> BACKLOG.md
+}
+
+n=0 fails=0 task_fails=0 last_failed=
+while (( n++ < MAX_SESSIONS )); do
+  [[ -e STOP ]] && { echo "STOP file found, exiting"; break; }
+  git add -A && { git diff --cached --quiet || git commit -qm "human edits"; }
+
+  task=$(pick_task)
+  msg=${task#- \[ \] }
+  type=$(sed -E 's/^- \[ \] \[([a-z]+)\].*/\1/' <<< "$task")
+  if [[ $type == common || ! -f $(prompt_file "$type") ]]; then
+    mark "$task" '!'
+    journal "$msg — unknown task type"
+    commit "$msg"
+    continue
+  fi
+
+  log=logs/$(date +%Y%m%d-%H%M%S)-$n
+  build_prompt > "$log.prompt"
+  timeout "$SESSION_TIMEOUT" "$AGENT_CMD" -p --yolo -m "$MODEL" --max-turns "$MAX_TURNS" \
+    < "$log.prompt" > "$log.out" 2> "$log.err"
+  rc=$?
+  summary=$(grep -v '^[[:space:]]*$' "$log.out" | tail -n 3)
+  restore_protected "$log"
+
+  finished=
+  if (( rc != 0 )); then
+    fails=$((fails + 1))
+    [[ $task == "$last_failed" ]] && task_fails=$((task_fails + 1)) || task_fails=1
+    last_failed=$task
+    summary="agent failed (exit $rc, see $log.err)"
+    if (( task_fails >= 3 )); then mark "$task" '!'; summary+=", 3rd failure: blocked"; fi
+  else
+    fails=0 task_fails=0 last_failed=
+    if grep -q '^DONE' <<< "$summary"; then finished=1
+    elif grep -q '^BLOCKED' <<< "$summary"; then mark "$task" '!'
+    else mark "$task" x
+    fi
+  fi
+  [[ $type == write || $type == plan ]] && check_book
+
+  journal "$msg — ${summary//$'\n'/ }"
+  commit "$msg"
+  [[ $finished ]] && { echo "agent replied DONE, exiting"; break; }
+  (( fails >= 5 )) && { echo "5 consecutive agent failures, exiting" >&2; exit 1; }
+done
+exit 0
