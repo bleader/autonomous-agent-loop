@@ -44,7 +44,9 @@ From the project directory, inside `tmux` for long runs:
 MODEL=<provider/model> ~/agent-loop/loop.sh
 ```
 
-- Follow: `tail -f JOURNAL.md`, `git log --stat`.
+- Follow: the loop prints the task counts and the next task before each
+  session, then how long it took and its summary. More detail in
+  `JOURNAL.md` and `git log --stat`.
 - Steer: write requests in `INBOX.md`. The next session turns them into
   tasks.
 - Stop: `touch STOP`. The current session finishes first.

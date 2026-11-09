@@ -42,8 +42,15 @@ check "exit 0" '[[ $status == 0 ]]'
 check "summary is first 3 non-empty lines of REPLY.txt" "grep -q 'line one line two line three$' JOURNAL.md && ! grep -q 'line four' JOURNAL.md"
 check "chat output not journaled" "! grep -q 'Let me check' JOURNAL.md"
 check "REPLY.txt moved to logs, not committed" "[[ ! -e REPLY.txt ]] && ls logs/*-1.reply > /dev/null && ! git ls-files --error-unmatch REPLY.txt 2> /dev/null"
+check "progress before session" "grep -qxF '[1/2] tasks: 0 done, 2 open, 0 blocked | next: [research] first' logs/loop.out && grep -qF '[2/2] tasks: 1 done, 1 open, 0 blocked | next: [write] second' logs/loop.out"
+check "progress after session" "grep -qE '^\[1/2\] finished in 0m0[0-9]s: line one line two line three$' logs/loop.out"
 check "agent args" "grep -qF -- '-p --yolo -m test/model --max-turns 30' logs/fake-args.log"
 check "prompt has rules and task" "grep -qx 'research rules' logs/*-1.prompt && grep -qxF -- '- [ ] [research] first' logs/*-1.prompt"
+
+echo "# progress lines fit in 120 characters"
+setup "- [ ] [write] $(printf 'x%.0s' {1..200})"
+MAX_SESSIONS=1 run
+check "cut to 120 with ..." "grep -qE '^\[1/1\] tasks: .*\.\.\.$' logs/loop.out && ! grep -qE '.{121}' logs/loop.out"
 
 echo "# BLOCKED reply marks the task blocked"
 setup "- [ ] [write] block me"

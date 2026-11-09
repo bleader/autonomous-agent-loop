@@ -83,6 +83,13 @@ restore_protected() {
   journal "[warn] session edited protected files, restored (diff in $1.protected.diff)"
 }
 
+# status TEXT: one progress line, cut so it doesn't wrap in a terminal
+status() {
+  local line="[$n/$MAX_SESSIONS] $1"
+  (( ${#line} > 120 )) && line="${line:0:117}..."
+  echo "$line"
+}
+
 # check_book: queue a review task when the mdbook build breaks
 check_book() {
   [[ -f book/book.toml ]] && command -v mdbook > /dev/null || return 0
@@ -99,6 +106,7 @@ while (( n++ < MAX_SESSIONS )); do
   task=$(pick_task)
   msg=${task#- \[ \] }
   type=$(sed -E 's/^- \[ \] \[([a-z]+)\].*/\1/' <<< "$task")
+  status "tasks: $(grep -c '^- \[x\]' BACKLOG.md) done, $(grep -c "$OPEN" BACKLOG.md) open, $(grep -c '^- \[!\]' BACKLOG.md) blocked | next: $msg"
   if [[ $type == common || ! -f $(prompt_file "$type") ]]; then
     mark "$task" '!'
     journal "$msg — unknown task type"
@@ -109,6 +117,7 @@ while (( n++ < MAX_SESSIONS )); do
   log=logs/$(date +%Y%m%d-%H%M%S)-$n
   build_prompt > "$log.prompt"
   rm -f REPLY.txt
+  start=$SECONDS
   timeout "$SESSION_TIMEOUT" "$AGENT_CMD" -p --yolo -m "$MODEL" --max-turns "$MAX_TURNS" \
     < "$log.prompt" > "$log.out" 2> "$log.err"
   rc=$?
@@ -139,6 +148,8 @@ while (( n++ < MAX_SESSIONS )); do
 
   journal "$msg — ${summary//$'\n'/ }"
   commit "$msg"
+  took=$((SECONDS - start))
+  status "finished in $((took / 60))m$(printf '%02d' $((took % 60)))s: ${summary//$'\n'/ }"
   [[ $finished ]] && { echo "agent replied DONE, exiting"; break; }
   (( fails >= 5 )) && { echo "5 consecutive agent failures, exiting" >&2; exit 1; }
 done

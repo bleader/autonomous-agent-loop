@@ -209,6 +209,14 @@ Marking a task finds the first line that matches the task line exactly (fixed
 string, awk) and swaps its state marker. Synthetic tasks aren't in the
 backlog, so marking them does nothing.
 
+Progress on stdout, two lines per session, cut to 120 characters (the full
+text is in `JOURNAL.md`):
+
+```
+[3/10] tasks: 12 done, 7 open, 1 blocked | next: [write] write book/src/...
+[3/10] finished in 4m12s: <summary from REPLY.txt, or the failure>
+```
+
 Exit status: 0 when the loop stops on `DONE`, `STOP` or `MAX_SESSIONS`; 1
 after 5 consecutive agent failures or when a startup check fails.
 
@@ -277,6 +285,8 @@ text. Plain bash, one `check` helper, no framework. It covers:
 - `init` creates a project from the real template, refuses a non-empty
   directory, and the loop refuses the unedited template `AGENTS.md` but
   accepts it once filled in;
+- progress lines show session number, task counts, next task, duration and
+  summary, and never exceed 120 characters;
 - exactly one commit and one journal line per session.
 
 **Prompts:** live smoke run on the research machine with its local model, on
