@@ -18,5 +18,6 @@ case $task in
     slug=$(sed -nE 's/.*@([a-z0-9-]+).*/\1/p' <<< "$task")
     echo "- [ ] [research] @$slug look into it" >> BACKLOG.md; echo "opened" ;;
   *"more research"*) echo "- [ ] [research] @a later" >> BACKLOG.md; echo "added" ;;
+  *"touch closed chapter"*) echo hacked >> book/src/a/index.md; echo "edited" ;;
   *) printf 'line one\n\nline two\nline three\nline four\n' ;;
 esac

@@ -225,6 +225,25 @@ CHAPTER_BUDGET=2 MAX_SESSIONS=1 run
 check "still open" "grep -qxF -- '- [>] a: qa' CHAPTERS.md"
 check "research ran" "grep -qxF -- '- [x] [research] @a again' BACKLOG.md"
 
+echo "# a closed chapter: its tasks are dropped and its files restored"
+setup "- [ ] [write] @a late" "- [ ] [write] @b touch closed chapter"
+printf -- '- [x] a: qa\n- [>] b: qb\n' > CHAPTERS.md
+mkdir -p book/src/a && echo final > book/src/a/index.md
+git add -A && git commit -qm chapters
+MAX_SESSIONS=1 run
+check "task dropped" "grep -qxF -- '- [-] [write] @a late' BACKLOG.md"
+check "other chapter's task ran" "grep -qxF -- '- [x] [write] @b touch closed chapter' BACKLOG.md"
+check "file restored" '[[ $(cat book/src/a/index.md) == final ]]'
+check "diff kept" 'grep -q hacked logs/*.protected.diff'
+
+echo "# a book build fix may edit a closed chapter"
+setup "- [ ] [review] fix book build: touch closed chapter"
+echo "- [x] a: qa" > CHAPTERS.md
+mkdir -p book/src/a && echo final > book/src/a/index.md
+git add -A && git commit -qm chapters
+MAX_SESSIONS=1 run
+check "edit kept" "grep -q hacked book/src/a/index.md"
+
 echo "# init creates a project the loop accepts once AGENTS.md is filled in"
 cd "$(mktemp -d)" || exit 1
 "$root/loop.sh" init p > /dev/null

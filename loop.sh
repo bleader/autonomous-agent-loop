@@ -72,6 +72,7 @@ update_chapters() {
     journal "chapter wrapping up: @$s, budget of $CHAPTER_BUDGET sessions used"
   done
   for s in $(chapters '~'); do drop "$s" research; done
+  for s in $(chapters x); do drop "$s" '[a-z]+'; done
 }
 
 # mark TASK STATE: set the marker of the first backlog line equal to TASK
@@ -120,8 +121,12 @@ build_prompt() {
 
 # restore_protected LOG: undo session edits to human-owned files, keeping a diff
 restore_protected() {
-  local changed f
-  changed=$(git status --porcelain -uall -- "${PROTECTED[@]}" | cut -c4-)
+  local changed f s paths=("${PROTECTED[@]}")
+  # closed chapters are frozen, except to fix the book build
+  if [[ $msg != *"fix book build"* ]]; then
+    for s in $(chapters x); do paths+=("book/src/$s"); done
+  fi
+  changed=$(git status --porcelain -uall -- "${paths[@]}" | cut -c4-)
   [[ -z $changed ]] && return
   while read -r f; do
     if git cat-file -e "HEAD:$f" 2> /dev/null; then
