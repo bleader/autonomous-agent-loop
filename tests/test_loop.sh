@@ -42,7 +42,7 @@ check "exit 0" '[[ $status == 0 ]]'
 check "summary is first 3 non-empty lines of REPLY.txt" "grep -q 'line one line two line three$' JOURNAL.md && ! grep -q 'line four' JOURNAL.md"
 check "chat output not journaled" "! grep -q 'Let me check' JOURNAL.md"
 check "REPLY.txt moved to logs, not committed" "[[ ! -e REPLY.txt ]] && ls logs/*-1.reply > /dev/null && ! git ls-files --error-unmatch REPLY.txt 2> /dev/null"
-check "progress before session" "grep -qxF '[1/2] tasks: 0 done, 2 open, 0 blocked | next: [research] first' logs/loop.out && grep -qF '[2/2] tasks: 1 done, 1 open, 0 blocked | next: [write] second' logs/loop.out"
+check "progress before session" "grep -qxF '[1/2] tasks: 0 done, 2 open, 0 blocked | chapters: 0 closed, 0 open, 0 proposed | next: [research] first' logs/loop.out && grep -qF '[2/2] tasks: 1 done, 1 open, 0 blocked | chapters: 0 closed, 0 open, 0 proposed | next: [write] second' logs/loop.out"
 check "progress after session" "grep -qE '^\[1/2\] finished in 0m0[0-9]s: line one line two line three$' logs/loop.out"
 check "agent args" "grep -qF -- '-p --yolo -m test/model --max-turns 30' logs/fake-args.log"
 check "prompt has rules and task" "grep -qx 'research rules' logs/*-1.prompt && grep -qxF -- '- [ ] [research] first' logs/*-1.prompt"
@@ -152,6 +152,26 @@ setup "- [ ] [write] override prompt"
 MAX_SESSIONS=1 run
 check "override removed" '[[ ! -e prompts/review.md ]]'
 check "diff kept" 'grep -q sneaky logs/*.protected.diff'
+
+echo "# proposed chapters open in order, at most MAX_CHAPTERS at a time"
+setup
+printf -- '- [ ] a: why a?\n- [ ] b: why b?\n- [ ] c: why c?\n' > CHAPTERS.md && git commit -qam chapters
+MAX_CHAPTERS=2 MAX_SESSIONS=3 run
+check "a open" "grep -qxF -- '- [>] a: why a?' CHAPTERS.md"
+check "b open" "grep -qxF -- '- [>] b: why b?' CHAPTERS.md"
+check "c still proposed" "grep -qxF -- '- [ ] c: why c?' CHAPTERS.md"
+check "opening seeded a task" "grep -qxF -- '- [x] [research] @a look into it' BACKLOG.md"
+check "opening journaled" "grep -qF '[plan] open chapter @a: why a?' JOURNAL.md"
+check "prompt lists chapters" "grep -qx '## Chapters' logs/*-1.prompt && grep -qxF -- '- [ ] c: why c?' logs/*-1.prompt"
+check "progress counts chapters" "grep -qF '[2/3] tasks: 0 done, 1 open, 0 blocked | chapters: 0 closed, 1 open, 2 proposed | next: [plan] open chapter @b: why b?' logs/loop.out"
+
+echo "# stray tasks first, then the first open chapter's tasks"
+setup "- [ ] [research] @b bee" "- [ ] [research] @a ay" "- [ ] [review] fix book build: boom"
+printf -- '- [>] a: qa\n- [>] b: qb\n' > CHAPTERS.md && git commit -qam chapters
+MAX_SESSIONS=2 run
+check "stray first" "head -n 1 JOURNAL.md | grep -q 'fix book build'"
+check "first chapter's task next" "grep -qxF -- '- [x] [research] @a ay' BACKLOG.md"
+check "second chapter waits" "grep -qxF -- '- [ ] [research] @b bee' BACKLOG.md"
 
 echo "# init creates a project the loop accepts once AGENTS.md is filled in"
 cd "$(mktemp -d)" || exit 1

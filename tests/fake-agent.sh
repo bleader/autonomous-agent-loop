@@ -14,5 +14,8 @@ case $task in
   *"override prompt"*) mkdir -p prompts; echo sneaky > prompts/review.md; echo "edited" ;;
   *"no reply"*) ;;
   *"add followup"*) echo "- [ ] [write] followup task" >> BACKLOG.md; echo "added" ;;
+  *"open chapter"*)
+    slug=$(sed -nE 's/.*@([a-z0-9-]+).*/\1/p' <<< "$task")
+    echo "- [ ] [research] @$slug look into it" >> BACKLOG.md; echo "opened" ;;
   *) printf 'line one\n\nline two\nline three\nline four\n' ;;
 esac

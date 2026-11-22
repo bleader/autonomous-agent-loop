@@ -21,6 +21,7 @@ MAX_TURNS=${MAX_TURNS:-30}
 MAX_SESSIONS=${MAX_SESSIONS:-50}
 SESSION_TIMEOUT=${SESSION_TIMEOUT:-20m}
 MAX_OPEN=${MAX_OPEN:-40}
+MAX_CHAPTERS=${MAX_CHAPTERS:-2}
 PROTECTED=(AGENTS.md prompts)
 OPEN='^- \[ \] \['
 
@@ -44,6 +45,14 @@ prompt_file() {
 # character (' ' proposed, '>' open, '~' wrapping up, 'x' closed), in file order
 chapters() { sed -nE "s/^- \[$1\] ([a-z0-9-]+):.*/\1/p" CHAPTERS.md; }
 
+question() { sed -nE "s/^- \[.\] $1: (.*)/\1/p" CHAPTERS.md; }
+
+# set_chapter SLUG MARKER
+set_chapter() { sed -i -E "s/^- \[.\] ($1:)/- [$2] \1/" CHAPTERS.md; }
+
+# chapter_tasks SLUG [MARKER]: the chapter's backlog tasks, open ones by default
+chapter_tasks() { grep -E "^- \[${2:- }\] \[[a-z]+\] @$1( |\$)" BACKLOG.md; }
+
 # mark TASK STATE: set the marker of the first backlog line equal to TASK
 mark() {
   T=$1 S=$2 awk '!done && $0 == ENVIRON["T"] { $0 = "- [" ENVIRON["S"] "]" substr($0, 6); done = 1 } 1' \
@@ -52,7 +61,7 @@ mark() {
 
 # pick_task: print the next task line, or nothing when the project is Finished
 pick_task() {
-  local open slugs t
+  local open slugs t s
   open=$(grep -c "$OPEN" BACKLOG.md)
   if grep -q '[^[:space:]]' INBOX.md; then echo "- [ ] [plan] process inbox"; return; fi
   if (( open > MAX_OPEN )); then echo "- [ ] [plan] prune backlog to under $MAX_OPEN open tasks"; return; fi
@@ -61,12 +70,20 @@ pick_task() {
   # %none% never matches: slugs are [a-z0-9-]
   t=$(grep "$OPEN" BACKLOG.md | grep -vE "^- \[ \] \[[a-z]+\] @(${slugs:-%none%})( |\$)" | head -n 1)
   [[ $t ]] && { echo "$t"; return; }
+  s=$(chapters ' ' | head -n 1)
+  if [[ $s ]] && (( $(chapters '[>~]' | wc -l) < MAX_CHAPTERS )); then
+    echo "- [ ] [plan] open chapter @$s: $(question "$s")"; return
+  fi
+  s=$(chapters '[>~]' | head -n 1)
+  [[ $s ]] && chapter_tasks "$s" | head -n 1
 }
 
 # build_prompt: AGENTS.md is left out because maki loads it on its own
 build_prompt() {
   cat "$(prompt_file common)" "$(prompt_file "$type")"
   printf '\n## Task\n%s\n' "$task"
+  printf '\n## Chapters\n'
+  cat CHAPTERS.md
   printf '\n## Notes index\n'
   cat notes/INDEX.md
   printf '\n## Recent journal\n'
@@ -119,7 +136,9 @@ while (( n++ < MAX_SESSIONS )); do
   fi
   msg=${task#- \[ \] }
   type=$(sed -E 's/^- \[ \] \[([a-z]+)\].*/\1/' <<< "$task")
-  status "tasks: $(grep -c '^- \[x\]' BACKLOG.md) done, $(grep -c "$OPEN" BACKLOG.md) open, $(grep -c '^- \[!\]' BACKLOG.md) blocked | next: $msg"
+  opening=
+  [[ $msg =~ ^\[plan\]\ open\ chapter\ @([a-z0-9-]+): ]] && opening=${BASH_REMATCH[1]}
+  status "tasks: $(grep -c '^- \[x\]' BACKLOG.md) done, $(grep -c "$OPEN" BACKLOG.md) open, $(grep -c '^- \[!\]' BACKLOG.md) blocked | chapters: $(chapters x | wc -l) closed, $(chapters '[>~]' | wc -l) open, $(chapters ' ' | wc -l) proposed | next: $msg"
   if [[ $type == common || ! -f $(prompt_file "$type") ]]; then
     mark "$task" F
     journal "$msg — unknown task type"
@@ -152,6 +171,8 @@ while (( n++ < MAX_SESSIONS )); do
   else
     fails=0 task_fails=0 last_failed=
     if grep -q '^BLOCKED' <<< "$summary"; then mark "$task" '!'; else mark "$task" x; fi
+    # the chapter opens whatever the reply: one that found nothing still closes
+    [[ $opening ]] && set_chapter "$opening" '>'
   fi
   [[ $type == write || $type == plan ]] && check_book
 
