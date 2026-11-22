@@ -244,6 +244,16 @@ git add -A && git commit -qm chapters
 MAX_SESSIONS=1 run
 check "edit kept" "grep -q hacked book/src/a/index.md"
 
+echo "# too many proposed chapters triggers a prune; human ones don't count"
+setup
+printf -- '- [ ] a: qa\n- [ ] b: qb\n- [ ] h: qh (human)\n' > CHAPTERS.md && git commit -qam chapters
+MAX_PROPOSED=1 MAX_SESSIONS=1 run
+check "prune queued" "grep -q 'prune proposed chapters to at most 1' JOURNAL.md"
+setup
+printf -- '- [ ] a: qa\n- [ ] h: qh (human)\n- [ ] i: qi (human)\n' > CHAPTERS.md && git commit -qam chapters
+MAX_PROPOSED=1 MAX_SESSIONS=1 run
+check "human entries not counted" "! grep -q 'prune proposed' JOURNAL.md && grep -qF 'open chapter @a' JOURNAL.md"
+
 echo "# init creates a project the loop accepts once AGENTS.md is filled in"
 cd "$(mktemp -d)" || exit 1
 "$root/loop.sh" init p > /dev/null

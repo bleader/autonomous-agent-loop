@@ -23,6 +23,7 @@ SESSION_TIMEOUT=${SESSION_TIMEOUT:-20m}
 MAX_OPEN=${MAX_OPEN:-40}
 MAX_CHAPTERS=${MAX_CHAPTERS:-2}
 CHAPTER_BUDGET=${CHAPTER_BUDGET:-15}
+MAX_PROPOSED=${MAX_PROPOSED:-10}
 PROTECTED=(AGENTS.md prompts)
 OPEN='^- \[ \] \['
 
@@ -87,6 +88,9 @@ pick_task() {
   open=$(grep -c "$OPEN" BACKLOG.md)
   if grep -q '[^[:space:]]' INBOX.md; then echo "- [ ] [plan] process inbox"; return; fi
   if (( open > MAX_OPEN )); then echo "- [ ] [plan] prune backlog to under $MAX_OPEN open tasks"; return; fi
+  if (( $(grep '^- \[ \] ' CHAPTERS.md | grep -vc '(human)$') > MAX_PROPOSED )); then
+    echo "- [ ] [plan] prune proposed chapters to at most $MAX_PROPOSED"; return
+  fi
   # tasks of no known chapter first: the seed task, book build fixes, strays
   slugs=$(chapters . | paste -sd '|')
   # %none% never matches: slugs are [a-z0-9-]
