@@ -70,6 +70,9 @@ pick_task() {
   # %none% never matches: slugs are [a-z0-9-]
   t=$(grep "$OPEN" BACKLOG.md | grep -vE "^- \[ \] \[[a-z]+\] @(${slugs:-%none%})( |\$)" | head -n 1)
   [[ $t ]] && { echo "$t"; return; }
+  for s in $(chapters '[>~]'); do
+    chapter_tasks "$s" > /dev/null || { echo "- [ ] [write] @$s close chapter: $(question "$s")"; return; }
+  done
   s=$(chapters ' ' | head -n 1)
   if [[ $s ]] && (( $(chapters '[>~]' | wc -l) < MAX_CHAPTERS )); then
     echo "- [ ] [plan] open chapter @$s: $(question "$s")"; return
@@ -82,6 +85,10 @@ pick_task() {
 build_prompt() {
   cat "$(prompt_file common)" "$(prompt_file "$type")"
   printf '\n## Task\n%s\n' "$task"
+  if [[ $closing ]]; then
+    printf '\n## Chapter tasks not done\n'
+    chapter_tasks "$closing" '[!F-]'
+  fi
   printf '\n## Chapters\n'
   cat CHAPTERS.md
   printf '\n## Notes index\n'
@@ -136,8 +143,9 @@ while (( n++ < MAX_SESSIONS )); do
   fi
   msg=${task#- \[ \] }
   type=$(sed -E 's/^- \[ \] \[([a-z]+)\].*/\1/' <<< "$task")
-  opening=
+  opening= closing=
   [[ $msg =~ ^\[plan\]\ open\ chapter\ @([a-z0-9-]+): ]] && opening=${BASH_REMATCH[1]}
+  [[ $msg =~ ^\[write\]\ @([a-z0-9-]+)\ close\ chapter: ]] && closing=${BASH_REMATCH[1]}
   status "tasks: $(grep -c '^- \[x\]' BACKLOG.md) done, $(grep -c "$OPEN" BACKLOG.md) open, $(grep -c '^- \[!\]' BACKLOG.md) blocked | chapters: $(chapters x | wc -l) closed, $(chapters '[>~]' | wc -l) open, $(chapters ' ' | wc -l) proposed | next: $msg"
   if [[ $type == common || ! -f $(prompt_file "$type") ]]; then
     mark "$task" F
@@ -173,6 +181,7 @@ while (( n++ < MAX_SESSIONS )); do
     if grep -q '^BLOCKED' <<< "$summary"; then mark "$task" '!'; else mark "$task" x; fi
     # the chapter opens whatever the reply: one that found nothing still closes
     [[ $opening ]] && set_chapter "$opening" '>'
+    [[ $closing ]] && set_chapter "$closing" x
   fi
   [[ $type == write || $type == plan ]] && check_book
 
@@ -180,6 +189,7 @@ while (( n++ < MAX_SESSIONS )); do
   commit "$msg"
   took=$((SECONDS - start))
   status "finished in $((took / 60))m$(printf '%02d' $((took % 60)))s: ${summary//$'\n'/ }"
+  [[ $closing ]] && (( rc == 0 )) && status "chapter closed: @$closing"
   (( fails >= 5 )) && { echo "5 consecutive agent failures, exiting" >&2; exit 1; }
 done
 exit 0

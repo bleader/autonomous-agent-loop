@@ -173,6 +173,34 @@ check "stray first" "head -n 1 JOURNAL.md | grep -q 'fix book build'"
 check "first chapter's task next" "grep -qxF -- '- [x] [research] @a ay' BACKLOG.md"
 check "second chapter waits" "grep -qxF -- '- [ ] [research] @b bee' BACKLOG.md"
 
+echo "# a chapter's lifecycle: opened, worked on, closed, then Finished"
+setup
+echo "- [ ] alpha: why alpha?" > CHAPTERS.md && git commit -qam chapters
+MAX_SESSIONS=10 run
+check "closed" "grep -qxF -- '- [x] alpha: why alpha?' CHAPTERS.md"
+check "its task ran" "grep -qxF -- '- [x] [research] @alpha look into it' BACKLOG.md"
+check "close task ran third" "sed -n 3p JOURNAL.md | grep -qF '[write] @alpha close chapter: why alpha?'"
+check "closing announced" "grep -qE '^\[3/10\] chapter closed: @alpha$' logs/loop.out"
+check "then Finished" "tail -n 1 JOURNAL.md | grep -q 'project finished' && [[ \$(commits) == 6 ]]"
+check "exit 0" '[[ $status == 0 ]]'
+
+echo "# the close chapter prompt lists the chapter's tasks not done"
+setup "- [!] [research] @a stuck" "- [-] [research] @a dropped" "- [F] [research] @a broke" "- [x] [research] @a fine"
+echo "- [>] a: qa" > CHAPTERS.md && git commit -qam chapters
+MAX_SESSIONS=1 run
+check "blocked listed" "grep -qxF -- '- [!] [research] @a stuck' logs/*-1.prompt"
+check "dropped listed" "grep -qxF -- '- [-] [research] @a dropped' logs/*-1.prompt"
+check "failed listed" "grep -qxF -- '- [F] [research] @a broke' logs/*-1.prompt"
+check "done not listed" "! grep -qxF -- '- [x] [research] @a fine' logs/*-1.prompt"
+check "chapter closed" "grep -qxF -- '- [x] a: qa' CHAPTERS.md"
+
+echo "# a close chapter session that crashes leaves the chapter open"
+setup
+echo "- [>] crash: qc" > CHAPTERS.md && git commit -qam chapters
+MAX_SESSIONS=1 run
+check "still open" "grep -qxF -- '- [>] crash: qc' CHAPTERS.md"
+check "no closing announced" "! grep -q 'chapter closed: @' logs/loop.out"
+
 echo "# init creates a project the loop accepts once AGENTS.md is filled in"
 cd "$(mktemp -d)" || exit 1
 "$root/loop.sh" init p > /dev/null
