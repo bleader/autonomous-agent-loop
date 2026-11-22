@@ -34,7 +34,7 @@ One invocation of the loop in a Project: Sessions one after another until it sto
 _Avoid_: session (for the whole loop)
 
 **Task**:
-One small unit of work for one Session, with a type (plan, research, write, review). Every Task but a plan belongs to exactly one Chapter.
+One small unit of work for one Session, with a type (plan, research, write, review). Every Task but a plan or a book build fix belongs to exactly one Chapter.
 _Avoid_: job, ticket
 
 **Done**:
@@ -50,7 +50,7 @@ The state of a Task the loop could not run: repeated crashes or a type with no p
 _Avoid_: blocked (for this case), error
 
 **Dropped**:
-The state of a research Task the loop stopped pursuing because its Chapter is wrapping up; it becomes an open question of that Chapter.
+The state of a Task the loop stopped pursuing: a research Task because its Chapter is wrapping up, or any Task of a Closed Chapter; it becomes an open question of that Chapter.
 _Avoid_: cancelled, deleted
 
 **Finished**:

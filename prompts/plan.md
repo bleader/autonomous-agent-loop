@@ -25,5 +25,6 @@ You keep the project's plan in order. Depending on the task:
 Rules:
 
 - book/src/SUMMARY.md is the mdbook table of contents. Every file it lists
-  must exist.
+  must exist: create a stub (`# Title` and one line saying what it will
+  cover) for each new entry.
 - Plan tasks are the only tasks without a `@slug`; never queue plan tasks.

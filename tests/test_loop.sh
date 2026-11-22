@@ -258,10 +258,13 @@ echo "# init creates a project the loop accepts once AGENTS.md is filled in"
 cd "$(mktemp -d)" || exit 1
 "$root/loop.sh" init p > /dev/null
 check "project created" '[[ -f p/AGENTS.md && -f p/BACKLOG.md && -f p/CHAPTERS.md && -f p/book/book.toml && $(git -C p rev-list --count HEAD) == 1 ]]'
+check "chapters format explained" "grep -qF -- '- [marker] slug: question' p/CHAPTERS.md"
 check "init refuses a non-empty dir" '! "$root/loop.sh" init p 2> /dev/null'
 check "template AGENTS.md is refused" '! (cd p && MODEL=x MAX_SESSIONS=0 "$root/loop.sh" 2> /dev/null)'
 echo "real goal" > p/AGENTS.md
 check "filled-in project accepted" '(cd p && MODEL=x MAX_SESSIONS=0 "$root/loop.sh")'
+rm p/CHAPTERS.md
+check "missing CHAPTERS.md is refused" '! (cd p && MODEL=x MAX_SESSIONS=0 "$root/loop.sh" 2> /dev/null)'
 
 echo "# broken book build queues a review task"
 setup "- [ ] [write] a"

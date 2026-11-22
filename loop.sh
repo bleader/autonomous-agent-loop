@@ -47,9 +47,10 @@ prompt_file() {
 # character (' ' proposed, '>' open, '~' wrapping up, 'x' closed), in file order
 chapters() { sed -nE "s/^- \[$1\] ([a-z0-9-]+):.*/\1/p" CHAPTERS.md; }
 
+# question SLUG: the chapter's question
 question() { sed -nE "s/^- \[.\] $1: (.*)/\1/p" CHAPTERS.md; }
 
-# set_chapter SLUG MARKER
+# set_chapter SLUG MARKER: set the chapter's marker
 set_chapter() { sed -i -E "s/^- \[.\] ($1:)/- [$2] \1/" CHAPTERS.md; }
 
 # chapter_tasks SLUG [MARKER]: the chapter's backlog tasks, open ones by default
