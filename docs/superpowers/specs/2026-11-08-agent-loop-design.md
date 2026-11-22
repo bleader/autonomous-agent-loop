@@ -1,16 +1,25 @@
 # Autonomous agent loop — design
 
-Date: 2026-11-08
+Date: 2026-11-08, revised 2026-11-22 (Chapters converge, see
+`docs/adr/0001-chapters-converge-projects-stay-open.md`).
+
+Terms (Tool, Project, Brief, Task, Session, Run, Chapter states, Task states)
+are defined in `GLOSSARY.md`.
 
 ## Goal
 
-Starting from a main idea in `AGENTS.md`, let an agent running on a small local
-model iterate autonomously on a research/writing topic through many short,
-independent sessions. State lives in files, the human follows progress through
-git and a journal, and the output is an mdbook ready for publication.
+Starting from a Brief, let an agent running on a small local model research
+a Topic autonomously through many short, independent Sessions. State lives
+in files, the human follows progress through git and a journal, and the
+output is an mdbook that gains reviewable Chapters as the Run goes on.
 
-The tool is reused for many research topics. The first one (dogfooding) is how
-to build such a continuous agent loop with small sessions for small-context
+The Project stays open-ended: the agent may keep opening new research
+directions. What converges is each Chapter: it answers one question, gets a
+session budget, wraps up and closes. A Closed Chapter is what the human
+reviews.
+
+The Tool is reused for many Topics. The first one (dogfooding) is how to
+build such a continuous agent loop with small sessions for small-context
 models.
 
 ## Decisions
@@ -18,12 +27,17 @@ models.
 - **Runtime:** existing agent CLI, `maki` in print mode, connected to a local
   LLM. One loop iteration = one `maki -p` call that exits.
 - **Human loop:** files + git. No blocking checkpoints, no digest sessions.
-- **Architecture:** single loop over a backlog of typed tasks. The task type
+- **Architecture:** single loop over a backlog of typed Tasks. The task type
   selects a short, dedicated prompt.
-- **Tool and projects are separate repos.** This repo is the tool, cloned once
-  on the research machine. Each research topic is its own git repo created
-  with `loop.sh init`. Projects hold only research content; fixes to the loop
-  or the default prompts reach every project with a `git pull` of the tool.
+- **Chapters converge, the Project doesn't.** One Chapter answers one
+  question. At most `MAX_CHAPTERS` are open. Each has a session budget, then
+  wraps up (no new research) and closes. New directions become Proposed
+  Chapters in a capped queue. All transitions are loop rules, never model
+  judgment.
+- **Tool and Projects are separate repos.** This repo is the Tool, cloned
+  once on the research machine. Each Project is its own git repo created
+  with `loop.sh init`. Fixes to the loop or the default prompts reach every
+  Project with a `git pull` of the Tool.
 - **Where it runs:** a separate research machine with only maki, git, bash and
   optionally mdbook. Development and tests (with a fake agent) happen
   elsewhere; only the live smoke run needs that machine.
@@ -38,29 +52,31 @@ prompts/
   common.md        # rules shared by all sessions
   plan.md research.md write.md review.md
 template/          # copied into each new project by `init`
-  AGENTS.md        # skeleton the human fills in
-  BACKLOG.md       # one seed plan task
+  AGENTS.md        # Brief skeleton the human fills in
+  BACKLOG.md       # one seed plan task: Brief questions → Proposed Chapters
+  CHAPTERS.md      # empty chapter list, with its format explained
   INBOX.md JOURNAL.md notes/INDEX.md
   book/book.toml book/src/SUMMARY.md book/src/introduction.md
   .gitignore       # logs/, STOP, book/book/
 examples/
-  agent-loop.md    # filled-in AGENTS.md for the first topic
+  agent-loop.md    # filled-in Brief for the first Topic
 tests/
   test_loop.sh
   fake-agent.sh
 ```
 
-Project repo (one per topic):
+Project repo (one per Topic):
 
 ```
-AGENTS.md          # human-owned: topic, goals, audience, style, constraints
+AGENTS.md          # the Brief: Topic, questions, audience, style
 INBOX.md           # human → loop steering; emptied by plan sessions
+CHAPTERS.md        # chapter list and states
 BACKLOG.md         # typed task queue
 JOURNAL.md         # append-only, one entry per session, written by loop.sh
 notes/
   INDEX.md         # one line per note: "notes/x.md — one-line summary"
   *.md             # agent memory: one topic/source per file, ≤ ~150 lines
-book/              # mdbook project
+book/              # mdbook project; chapter files in book/src/<slug>/
 prompts/           # optional: project overrides of the tool's prompts
 logs/              # prompt and output of every session, git-ignored
 ```
@@ -68,8 +84,10 @@ logs/              # prompt and output of every session, git-ignored
 Ownership in a project:
 
 - Human: `AGENTS.md`, `INBOX.md` (plan sessions clear it), `prompts/`.
-- Loop: `BACKLOG.md`, `JOURNAL.md`, `notes/`, `book/src/`.
-- `loop.sh` restores `AGENTS.md` and `prompts/` if a session modifies them.
+- Loop: `BACKLOG.md`, `CHAPTERS.md` (the human may edit it too, see
+  Chapters), `JOURNAL.md`, `notes/`, `book/src/`.
+- `loop.sh` restores `AGENTS.md`, `prompts/` and the files of Closed
+  Chapters if a session modifies them.
 
 ### Prompt lookup
 
@@ -83,12 +101,71 @@ forking the tool.
 One task per line:
 
 ```
-- [ ] [type] description (refs: notes/a.md, book/src/ch1.md)
+- [ ] [type] @slug description (refs: notes/a.md, book/src/slug/x.md)
 ```
 
-States: `[ ]` open, `[x]` done, `[!]` blocked or failed. Valid types are the
-prompt names available (tool or project) other than `common`: by default
-`plan`, `research`, `write`, `review`. The `refs:` part is optional.
+`@slug` names the Chapter the task belongs to. Plan tasks and loop-made
+fixes (book build) carry none. `refs:` is optional.
+
+States: `[ ]` open, `[x]` Done, `[!]` Blocked (the agent gave a reason),
+`[F]` Failed (repeated crashes or a type with no prompt), `[-]` Dropped (its
+Chapter is wrapping up or closed). Valid types are the prompt names
+available (tool or project) other than `common`: by default `plan`,
+`research`, `write`, `review`.
+
+## Chapters
+
+`CHAPTERS.md` holds one line per Chapter, in priority order:
+
+```
+- [ ] slug: the question, in one sentence
+```
+
+The slug uses lowercase letters, digits and dashes. Markers: `[ ]` Proposed,
+`[>]` Open, `[~]` Wrapping up, `[x]` Closed. Other lines (a heading, the
+format explanation) are ignored. A Chapter's files live in
+`book/src/<slug>/`, its opening page is `book/src/<slug>/index.md`.
+
+Lifecycle, every transition made by `loop.sh`:
+
+1. **Proposed.** The seed plan task turns the Brief's questions into the
+   first Proposed Chapters. Sessions propose more by appending lines. The
+   human adds some through INBOX (the plan session appends ` (human)`) or by
+   hand.
+2. **Open.** When fewer than `MAX_CHAPTERS` are open, the loop runs
+   `[plan] open chapter @slug: <question>` for the first Proposed Chapter.
+   That session creates `index.md` (question at the top), adds the Chapter
+   to `SUMMARY.md` and queues at most 3 research tasks. When it exits 0 the
+   Chapter is `[>]`, whatever its reply: a Chapter whose opening found
+   nothing still closes, with an empty answer.
+3. **Wrapping up.** Before each pick, an Open Chapter that used
+   `CHAPTER_BUDGET` sessions since its last opening becomes `[~]`. Its open
+   research tasks, now and later, are marked Dropped. Write and review tasks
+   still run.
+4. **Closed.** An Open or Wrapping-up Chapter with no open task gets
+   `[write] @slug close chapter: <question>`. The prompt lists the
+   Chapter's Blocked, Failed and Dropped tasks; the session rewrites
+   `index.md` with the question, a one-paragraph answer, its sections, and
+   open questions. When it exits 0 the Chapter is `[x]`. Open tasks later
+   tagged with it are Dropped, and its files are restored if a session
+   edits them, except in a `fix book build` review.
+
+Sessions spent on a Chapter are counted from `JOURNAL.md`: lines containing
+`] @slug ` after the last line containing `open chapter @slug:`. Failed
+sessions count.
+
+The human steers by editing `CHAPTERS.md`: reorder or delete Proposed
+Chapters, add one, or reopen a Closed Chapter by setting it back to `[ ]`
+(it is opened again with a fresh budget, and the opening session reads its
+open questions).
+
+The Proposed queue is capped: more than `MAX_PROPOSED` Proposed Chapters
+without `(human)` triggers a prune plan that merges duplicates and drops the
+weakest. Human entries are neither counted nor dropped.
+
+The Project is **Finished** when nothing is left to pick (see task
+selection): no task outside a Chapter, no Open Chapter, nothing Proposed.
+The loop stops; the human restarts it by adding to INBOX or `CHAPTERS.md`.
 
 ## Context budget
 
@@ -97,8 +174,11 @@ prompt names available (tool or project) other than `common`: by default
 1. common prompt
 2. prompt for the task type
 3. `## Task` + the task line
-4. `## Notes index` + `notes/INDEX.md`
-5. `## Recent journal` + last 20 lines of `JOURNAL.md`
+4. `## Chapter tasks not done` + the Chapter's `[!]`, `[F]`, `[-]` tasks
+   (close chapter tasks only)
+5. `## Chapters` + `CHAPTERS.md`
+6. `## Notes index` + `notes/INDEX.md`
+7. `## Recent journal` + last 20 lines of `JOURNAL.md`
 
 `AGENTS.md` is not included: maki puts it in its system prompt by itself
 (checked with `maki prompt`), so adding it again would waste context.
@@ -113,27 +193,29 @@ notes index. Rules that keep every session small:
 ## Session contract (`prompts/common.md`)
 
 - Do exactly the given task, nothing else.
-- Follow-up tasks may be appended to the end of `BACKLOG.md` in the backlog
-  format.
+- Follow-up tasks are appended to the end of `BACKLOG.md` in the backlog
+  format, only for the task's own Chapter, tagged with its `@slug`.
+- A question beyond the task's Chapter is proposed as a Chapter at the end
+  of `CHAPTERS.md`, never queued as a task.
 - The last step writes `REPLY.txt` in the project root: a summary of 3 lines
   or fewer. Chat output is not used, because maki's text output runs all of
   a session's messages together on one line (seen in the first live run).
 - If the task cannot be finished, `REPLY.txt` starts with `BLOCKED: <reason>`.
-- A plan session that has nothing left to add writes `DONE` to `REPLY.txt`.
-- Never mark tasks, edit `JOURNAL.md`, run git, use maki's memory tool, ask
+- Never change a marker in `BACKLOG.md` or `CHAPTERS.md`, edit a Closed
+  Chapter, edit `JOURNAL.md`, run git, use maki's memory tool, ask
   questions, or touch human-owned files.
 
 ## Task types
 
 | Type | Reads | Writes | Typical follow-ups |
 |---|---|---|---|
-| `plan` | `INBOX.md`, `BACKLOG.md`, `book/src/SUMMARY.md` | Turns inbox entries into tasks and clears the inbox; reorders and prunes the backlog; keeps the book outline in `SUMMARY.md` current, with stub files | research/write tasks for empty sections |
-| `research` | the question, refs notes, the web (maki's `websearch`/`webfetch`) and files | Creates or updates a note with its sources; updates `notes/INDEX.md` | more research, or `write` once a section has enough material |
-| `write` | one target section, its refs notes | Writes or updates that one section in `book/src/` | one `review` of that section |
-| `review` | one section, its notes, style rules in `AGENTS.md` | Fixes small problems in place; also fixes book build errors | `research` for factual gaps, `write` for structural rewrites, nothing if the section is fine |
+| `plan` | `INBOX.md`, `BACKLOG.md`, `CHAPTERS.md`, `book/src/SUMMARY.md` | Turns inbox entries into Proposed Chapters or tasks and clears the inbox; prunes the backlog or the Proposed queue; opens a Chapter (index page, `SUMMARY.md` entry) | at most 3 research tasks when opening a Chapter |
+| `research` | the question, refs notes, the web (maki's `websearch`/`webfetch`) and files | Creates or updates a note with its sources; updates `notes/INDEX.md` | research or write for the same Chapter; a Proposed Chapter for a new question |
+| `write` | one target section, its refs notes | Writes or updates that section in `book/src/<slug>/`; or, for close chapter, rewrites the Chapter's `index.md` | one `review` of that section; nothing when closing |
+| `review` | one section, its notes, style rules in the Brief | Fixes small problems in place; lists the rest under the Chapter's open questions; also fixes book build errors | none: each section gets one review |
 
 Plan sessions are never queued by the human. `loop.sh` inserts them
-(see task selection).
+(see task selection), except the template's seed task.
 
 ## `loop.sh`
 
@@ -158,66 +240,84 @@ Environment variables:
 | `MAX_SESSIONS` | 50 | sessions per run |
 | `SESSION_TIMEOUT` | 20m | `timeout` per session |
 | `MAX_OPEN` | 40 | open-task count that triggers pruning |
+| `MAX_CHAPTERS` | 2 | Open (and Wrapping-up) Chapters at a time |
+| `CHAPTER_BUDGET` | 15 | sessions per Chapter before it wraps up |
+| `MAX_PROPOSED` | 10 | Proposed Chapters (not counting `(human)`) that trigger pruning |
 
 ### Startup checks
 
-Exit 1 with a message if `AGENTS.md`, `BACKLOG.md`, `INBOX.md` or
-`JOURNAL.md` is missing (not a project directory), or if `AGENTS.md` still
-contains the template's `<topic in one sentence>` placeholder.
+Exit 1 with a message if `AGENTS.md`, `BACKLOG.md`, `CHAPTERS.md`,
+`INBOX.md` or `JOURNAL.md` is missing (not a project directory), or if
+`AGENTS.md` still contains the template's `<topic in one sentence>`
+placeholder.
 
 ### One iteration
 
 1. Stop if a `STOP` file exists or `MAX_SESSIONS` is reached.
    Then commit any uncommitted changes as `human edits`, so edits made
-   between sessions are recorded and become the baseline that step 6
+   between sessions are recorded and become the baseline that step 7
    restores to.
-2. Pick the task, first match wins:
-   1. `INBOX.md` has non-whitespace content → synthetic `[plan] process inbox`.
-   2. More than `MAX_OPEN` open tasks → synthetic
+2. Update Chapters: Open Chapters over budget become Wrapping up (journal
+   line); open research tasks of Wrapping-up Chapters and all open tasks of
+   Closed Chapters are marked `[-]`.
+3. Pick the task, first match wins:
+   1. `INBOX.md` has non-whitespace content → `[plan] process inbox`.
+   2. More than `MAX_OPEN` open tasks →
       `[plan] prune backlog to under MAX_OPEN open tasks`.
-   3. The first `- [ ] [type]` line of `BACKLOG.md`.
-   4. No open task → synthetic
-      `[plan] backlog empty: extend the plan or write DONE to REPLY.txt`.
-3. Read the type from the second `[...]` of the task line. If no prompt
-   exists for it (project or tool), mark the task `[!]`, add a journal line,
+   3. More than `MAX_PROPOSED` Proposed Chapters without `(human)` →
+      `[plan] prune proposed chapters to at most MAX_PROPOSED`.
+   4. The first open task with no `@slug` of a Chapter in `CHAPTERS.md`
+      (seed task, book build fixes, stray tasks).
+   5. The first Open or Wrapping-up Chapter with no open task →
+      `[write] @slug close chapter: <question>`.
+   6. Fewer than `MAX_CHAPTERS` Open or Wrapping-up Chapters and a Proposed
+      one → `[plan] open chapter @slug: <question>` for the first.
+   7. The first open task of the first Open or Wrapping-up Chapter (file
+      order is priority order).
+   8. Nothing → the Project is Finished: journal `project finished`,
+      commit, exit 0.
+4. Read the type from the second `[...]` of the task line. If no prompt
+   exists for it (project or tool), mark the task `[F]`, add a journal line,
    commit, continue.
-4. Build the prompt (see Context budget) into `logs/<timestamp>-<n>.prompt`.
-5. Remove any stale `REPLY.txt`, then run
+5. Build the prompt (see Context budget) into `logs/<timestamp>-<n>.prompt`.
+6. Remove any stale `REPLY.txt`, then run
    `timeout $SESSION_TIMEOUT $AGENT_CMD -p --yolo -m $MODEL --max-turns $MAX_TURNS < prompt`,
    with stdout to `logs/<timestamp>-<n>.out` and stderr to `.err`. The
    summary is the first 3 non-empty lines of `REPLY.txt`, which is then moved
    to `logs/<timestamp>-<n>.reply` (so it is never committed). Without
    `REPLY.txt`, the summary is `(no REPLY.txt)` followed by the last 200
    characters of stdout.
-6. Restore protected files (`AGENTS.md`, `prompts/`) if the session changed,
-   deleted or created any, saving the session's diff to
+7. Restore protected files (`AGENTS.md`, `prompts/`, `book/src/<slug>/` of
+   Closed Chapters unless the task is a book build fix) if the session
+   changed, deleted or created any, saving the session's diff to
    `logs/<timestamp>-<n>.protected.diff` first.
-7. Handle the result:
+8. Handle the result:
    - non-zero exit → leave the task open, count a failure;
-   - summary has a line starting with `DONE` → add a journal line, commit,
-     exit;
    - summary has a line starting with `BLOCKED` → mark `[!]`;
-   - otherwise → mark `[x]`.
-8. After `write` and `plan` sessions, if `book/book.toml` exists and `mdbook`
+   - otherwise → mark `[x]`;
+   - on exit 0, an open chapter task makes its Chapter `[>]`, a close
+     chapter task makes it `[x]`.
+9. After `write` and `plan` sessions, if `book/book.toml` exists and `mdbook`
    is installed, run `mdbook build book`. On failure, append
    `- [ ] [review] fix book build: <first error line>` to the backlog.
-9. Append `YYYY-MM-DD HH:MM [type] <task> — <summary>` to `JOURNAL.md`.
-10. `git add -A && git commit -m "<task>"`. Every session makes exactly one
+10. Append `YYYY-MM-DD HH:MM <task> — <summary>` to `JOURNAL.md`.
+11. `git add -A && git commit -m "<task>"`. Every session makes exactly one
     commit.
 
 Marking a task finds the first line that matches the task line exactly (fixed
 string, awk) and swaps its state marker. Synthetic tasks aren't in the
 backlog, so marking them does nothing.
 
-Progress on stdout, two lines per session, cut to 120 characters (the full
-text is in `JOURNAL.md`):
+Progress on stdout, two lines per session (three when a Chapter closes), cut
+to 120 characters (the full text is in `JOURNAL.md`):
 
 ```
-[3/10] tasks: 12 done, 7 open, 1 blocked | next: [write] write book/src/...
+[3/10] tasks: 12 done, 7 open, 1 blocked | chapters: 1 closed, 2 open, 5 proposed | next: [write] @x ...
 [3/10] finished in 4m12s: <summary from REPLY.txt, or the failure>
+[3/10] chapter closed: @x
 ```
 
-Exit status: 0 when the loop stops on `DONE`, `STOP` or `MAX_SESSIONS`; 1
+Exit status: 0 when the loop stops on Finished, `STOP` or `MAX_SESSIONS`; 1
 after 5 consecutive agent failures or when a startup check fails.
 
 ## Usage
@@ -229,7 +329,7 @@ cd ~/research/topic-a && $EDITOR AGENTS.md book/book.toml
 MODEL=ollama/qwen3 ~/agent-loop/loop.sh           # run, inside tmux
 tail -f JOURNAL.md                                # follow
 git log --oneline                                 # review per-session changes
-$EDITOR INBOX.md                                  # steer; picked up next iteration
+$EDITOR INBOX.md CHAPTERS.md                      # steer; picked up next iteration
 touch STOP                                        # stop after current session
 ```
 
@@ -244,18 +344,19 @@ conflicts.
 
 | Failure | Handling |
 |---|---|
-| Agent crash or timeout | Task stays open. 3 consecutive failures on the same task → mark `[!]`. 5 consecutive failures overall → exit 1 (model server likely down). |
-| Session edits, deletes or creates files under `AGENTS.md` or `prompts/` | Each changed file is restored from HEAD (or removed if new), the diff is saved in `logs/`, a warning goes to the journal, then the commit. |
+| Agent crash or timeout | Task stays open. 3 consecutive failures on the same task → mark `[F]`. 5 consecutive failures overall → exit 1 (model server likely down). |
+| Session edits, deletes or creates files under `AGENTS.md`, `prompts/` or a Closed Chapter | Each changed file is restored from HEAD (or removed if new), the diff is saved in `logs/`, a warning goes to the journal, then the commit. |
 | Session edits the tool repo through an absolute path | Not guarded: the tool lives outside the project. `git status` in the tool repo shows it. |
 | Other damage | Limited to one commit; the human runs `git revert`. |
-| Book doesn't build | `review` task appended (iteration step 8). |
-| Backlog grows out of control | Synthetic prune plan when open tasks > `MAX_OPEN`. |
-| Model doesn't write `REPLY.txt` | The task counts as done; the journal line starts with `(no REPLY.txt)` and shows the end of the chat output, so the human notices. `DONE`/`BLOCKED` are only read from `REPLY.txt`, never from chat output, which mentions them in passing. |
+| Book doesn't build | `review` task appended (iteration step 9). |
+| Research fans out without end | Chapter budget, then wrap-up drops research; new directions go to the capped Proposed queue. |
+| Backlog grows out of control | Synthetic prune plan when open tasks > `MAX_OPEN` (safety net; budgets should keep it small). |
+| write→review ping-pong | Each section gets one review, which queues nothing (prompt rule); the Chapter budget bounds the rest. |
+| Session forgets the `@slug` | The task runs as a stray task before Chapter tasks and counts toward no budget (prompt rule only). |
+| Model doesn't write `REPLY.txt` | The task counts as done; the journal line starts with `(no REPLY.txt)` and shows the end of the chat output, so the human notices. `BLOCKED` is only read from `REPLY.txt`, never from chat output, which mentions it in passing. |
 | Session runs too long | `--max-turns` and `SESSION_TIMEOUT` cap it. |
 
-Deliberately left out: retry with backoff (the next iteration is the retry)
-and per-section review counters (to be added only if real runs show
-write→review ping-pong that pruning doesn't absorb).
+Deliberately left out: retry with backoff (the next iteration is the retry).
 
 ## Testing
 
@@ -270,30 +371,42 @@ text. Plain bash, one `check` helper, no framework. It covers:
   mimics maki: messages run together and mention `BLOCKED` in passing);
   `REPLY.txt` is moved to `logs/` and never committed;
 - a session without `REPLY.txt` is done, journaled with `(no REPLY.txt)`;
-- unknown type → `[!]` without running the agent;
+- unknown type → `[F]` without running the agent;
 - non-empty inbox → plan session first;
 - more than `MAX_OPEN` open tasks → prune plan;
-- empty backlog → plan; `DONE` stops the loop;
+- more than `MAX_PROPOSED` Proposed Chapters → prune plan; `(human)` entries
+  don't count;
+- a Chapter's full lifecycle: opened, its tasks run, closed, then Finished
+  stops the loop with exit 0;
+- at most `MAX_CHAPTERS` Open Chapters;
+- tasks of the first Open Chapter run first; tasks outside any Chapter run
+  before Chapter tasks;
+- over budget: the Chapter wraps up, its research is Dropped, writing goes on;
+- Closed Chapter: its tasks are Dropped, edits to its files are reverted;
+- the close chapter prompt lists the Chapter's tasks not done;
 - follow-up tasks appended by the agent survive marking;
 - edits to `AGENTS.md` are reverted, with a journal warning and a saved diff;
 - prompt files created by a session are removed, with a saved diff;
 - uncommitted human edits are committed as `human edits`, not reverted;
 - project prompts override the tool's and can add task types;
-- 3 consecutive failures on a task → `[!]`; 5 overall → exit 1;
+- 3 consecutive failures on a task → `[F]`; 5 overall → exit 1;
 - `STOP` file and `MAX_SESSIONS` stop the loop with exit 0;
 - a broken mdbook build queues a review task (fake `mdbook` on `PATH`);
 - `init` creates a project from the real template, refuses a non-empty
   directory, and the loop refuses the unedited template `AGENTS.md` but
   accepts it once filled in;
-- progress lines show session number, task counts, next task, duration and
-  summary, and never exceed 120 characters;
+- progress lines show session number, task and Chapter counts, next task,
+  duration and summary, and never exceed 120 characters;
 - exactly one commit and one journal line per session.
 
 **Prompts:** live smoke run on the research machine with its local model, on
 a project created from `examples/agent-loop.md`. It counts as working after
-~20 sessions if:
+~40 sessions if:
 
+- at least one Chapter closed, with an `index.md` that answers its question;
 - `mdbook build book` succeeds;
 - notes cite sources;
+- every appended task carries a `@slug`, and new questions went to
+  `CHAPTERS.md`, not the backlog;
 - `JOURNAL.md` is readable;
-- no task was marked `[!]` because of a format problem.
+- no task was marked `[F]` because of a format problem.
