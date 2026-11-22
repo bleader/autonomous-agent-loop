@@ -32,7 +32,8 @@ $EDITOR AGENTS.md book/book.toml
 ```
 
 In `AGENTS.md`, describe the topic, the questions to cover, the audience
-and the style; maki loads it into every session. The loop refuses to start
+and the style; maki loads it into every session. Each question to cover
+becomes a chapter. The loop refuses to start
 while the template text is still there. Set the book title in
 `book/book.toml`. `examples/agent-loop.md` is a filled-in `AGENTS.md`.
 
@@ -44,13 +45,17 @@ From the project directory, inside `tmux` for long runs:
 MODEL=<provider/model> ~/agent-loop/loop.sh
 ```
 
-- Follow: the loop prints the task counts and the next task before each
-  session, then how long it took and its summary. More detail in
+- Follow: before each session the loop prints task and chapter counts and
+  the next task, then how long it took and its summary, and
+  `chapter closed: @slug` when a chapter is ready for you. More detail in
   `JOURNAL.md` and `git log --stat`.
-- Steer: write requests in `INBOX.md`. The next session turns them into
-  tasks.
-- Stop: `touch STOP`. The current session finishes first.
-- Read: `mdbook serve book`.
+- Review: closed chapters (`[x]` in `CHAPTERS.md`) are finished; the loop
+  won't touch them again. Read them with `mdbook serve book`.
+- Steer: write requests in `INBOX.md`, or edit `CHAPTERS.md`: reorder or
+  delete proposed chapters, add one ending with `(human)`, or set a closed
+  chapter back to `[ ]` to reopen it.
+- Stop: `touch STOP`. The current session finishes first. The loop also
+  stops on its own once every chapter is closed and none is proposed.
 
 Projects share the model, so run several one after another rather than in
 parallel:
@@ -67,6 +72,9 @@ for p in ~/research/*/; do (cd "$p" && MODEL=<provider/model> ~/agent-loop/loop.
 | `MAX_SESSIONS` | 50 | sessions per run |
 | `SESSION_TIMEOUT` | 20m | time limit per session |
 | `MAX_OPEN` | 40 | open tasks above which the backlog gets pruned |
+| `MAX_CHAPTERS` | 2 | chapters worked on at a time |
+| `CHAPTER_BUDGET` | 15 | sessions per chapter before it wraps up |
+| `MAX_PROPOSED` | 10 | proposed chapters (not yours) above which the queue gets pruned |
 
 ## Project files
 
@@ -74,11 +82,12 @@ for p in ~/research/*/; do (cd "$p" && MODEL=<provider/model> ~/agent-loop/loop.
 |---|---|---|
 | `AGENTS.md` | you | goal, questions, audience, style |
 | `INBOX.md` | you | requests for the loop |
+| `CHAPTERS.md` | loop, you can edit | chapters: `- [ ] slug: question`, proposed `[ ]`, open `[>]`, wrapping up `[~]`, closed `[x]` |
 | `prompts/<type>.md` | you, optional | replaces the tool's prompt of that type, or adds a new task type |
-| `BACKLOG.md` | loop | task queue: `- [ ] [type] description (refs: ...)` |
+| `BACKLOG.md` | loop | task queue: `- [ ] [type] @chapter description (refs: ...)` |
 | `JOURNAL.md` | loop | one line per session |
 | `notes/` | loop | research notes, listed in `notes/INDEX.md` |
-| `book/src/` | loop | the book |
+| `book/src/` | loop | the book, one folder per chapter |
 | `logs/` | loop | prompt and output of every session (not committed) |
 
 ## Tests

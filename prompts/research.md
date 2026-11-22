@@ -16,9 +16,11 @@ Answer one question and store the answer as a note.
        - optional
 
 4. Add or update its line in notes/INDEX.md: `notes/x.md — one-line summary`.
-5. If a book section now has enough material, append a write task with this
-   note in its refs. If the research raised a new question worth answering,
-   append a research task.
+5. If a section of your chapter now has enough material, append a write
+   task with your chapter's `@slug` and this note in its refs. If your
+   chapter's question needs more research, append a research task with its
+   `@slug`. A new question beyond your chapter becomes a proposed chapter
+   (see New questions above), never a task.
 
 Never invent sources. If you found nothing reliable, write
 `BLOCKED: <reason>` to REPLY.txt.

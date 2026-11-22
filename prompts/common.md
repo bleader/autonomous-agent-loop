@@ -9,7 +9,9 @@ one after another and none remembers the others: files are the only memory.
   from the notes index below. Don't explore the whole repository.
 - Never edit AGENTS.md, JOURNAL.md or prompts/. Only plan sessions
   edit INBOX.md.
-- Never run git. Never change the `[ ]`/`[x]`/`[!]` marker of a task.
+- Never run git. Never change the marker (`[ ]`, `[x]`, `[>]`...) of a task
+  in BACKLOG.md or of a chapter in CHAPTERS.md.
+- Never edit a closed chapter (`[x]` in CHAPTERS.md) or its files.
 - Don't ask questions, nobody will answer. If you can't finish, say so in
   REPLY.txt (see below).
 - Don't use the memory tool: write what must be remembered in notes/.
@@ -18,12 +20,24 @@ one after another and none remembers the others: files are the only memory.
 
 ## Follow-up tasks
 
-If more work is needed, append lines to the end of BACKLOG.md:
+If your task's chapter needs more work, append lines to the end of
+BACKLOG.md, with the chapter's `@slug` right after the type:
 
-    - [ ] [type] description (refs: path/one.md, path/two.md)
+    - [ ] [type] @slug description (refs: path/one.md, path/two.md)
 
-Types: plan, research, write, review. One small step per task: one question
-to research, one section to write or review.
+Types: research, write, review. One small step per task: one question to
+research, one section to write or review. Only add tasks for your task's
+chapter.
+
+## New questions
+
+A question beyond your chapter's question is not a task: propose it as a
+chapter by appending to the end of CHAPTERS.md
+
+    - [ ] short-slug: the question, in one sentence
+
+Slugs use lowercase letters, digits and dashes. Don't propose a question
+already in CHAPTERS.md.
 
 ## Last step: REPLY.txt
 
