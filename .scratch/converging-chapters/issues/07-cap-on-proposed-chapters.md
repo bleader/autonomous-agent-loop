@@ -4,11 +4,15 @@
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Spec: `.scratch/converging-chapters/spec.md`. Detailed steps: the matching task in `docs/superpowers/plans/2026-11-22-converging-chapters.md`. Behaviour source of truth: `docs/superpowers/specs/2026-11-08-agent-loop-design.md`. Tests go through the one seam: `tests/test_loop.sh` with the fake agent, checking files, commits and exit status only. (Task 8; the plan prompt part of Task 9)
 
-- [ ] 2 agent Proposed Chapters and `MAX_PROPOSED=1` → the prune plan is journaled
-- [ ] 1 agent and 2 `(human)` Proposed Chapters with `MAX_PROPOSED=1` → no prune, and the first Chapter opens
-- [ ] The plan prompt is updated as described
-- [ ] The test suite passes
+- [x] 2 agent Proposed Chapters and `MAX_PROPOSED=1` → the prune plan is journaled
+- [x] 1 agent and 2 `(human)` Proposed Chapters with `MAX_PROPOSED=1` → no prune, and the first Chapter opens
+- [x] The plan prompt is updated as described
+- [x] The test suite passes
+
+## Comments
+
+- 2026-11-22 Implemented in 7ef3591, 1200db1 (plan prompt).

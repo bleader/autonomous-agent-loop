@@ -4,12 +4,16 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Spec: `.scratch/converging-chapters/spec.md`. Detailed steps: the matching task in `docs/superpowers/plans/2026-11-22-converging-chapters.md`. Behaviour source of truth: `docs/superpowers/specs/2026-11-08-agent-loop-design.md`. Tests go through the one seam: `tests/test_loop.sh` with the fake agent, checking files, commits and exit status only. (Task 6; the research prompt part of Task 9)
 
-- [ ] Over budget: the Chapter becomes `[~]`, the change is journaled, its open research is `[-]`, and its write Task still runs
-- [ ] A Chapter whose journal shows a later `open chapter` line is counted from there and stays Open
-- [ ] Research Tasks appended later to a Wrapping-up Chapter are Dropped before the next pick
-- [ ] The research prompt is updated as described
-- [ ] The test suite passes
+- [x] Over budget: the Chapter becomes `[~]`, the change is journaled, its open research is `[-]`, and its write Task still runs
+- [x] A Chapter whose journal shows a later `open chapter` line is counted from there and stays Open
+- [x] Research Tasks appended later to a Wrapping-up Chapter are Dropped before the next pick
+- [x] The research prompt is updated as described
+- [x] The test suite passes
+
+## Comments
+
+- 2026-11-22 Implemented in 095cef5, 1200db1 (research prompt).

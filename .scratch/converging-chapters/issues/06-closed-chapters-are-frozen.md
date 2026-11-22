@@ -4,13 +4,17 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Spec: `.scratch/converging-chapters/spec.md`. Detailed steps: the matching task in `docs/superpowers/plans/2026-11-22-converging-chapters.md`. Behaviour source of truth: `docs/superpowers/specs/2026-11-08-agent-loop-design.md`. Tests go through the one seam: `tests/test_loop.sh` with the fake agent, checking files, commits and exit status only. (Task 7; the common and review prompt parts of Task 9)
 
-- [ ] An open Task of a `[x]` Chapter is `[-]`, and another Chapter's Task runs
-- [ ] A Session edit to a Closed Chapter's file is reverted, and the diff is saved in `logs/*.protected.diff`
-- [ ] A `fix book build` Session's edit to a Closed Chapter's file is kept
-- [ ] The fake agent handles `touch closed chapter`
-- [ ] The common and review prompts are updated as described
-- [ ] The test suite passes
+- [x] An open Task of a `[x]` Chapter is `[-]`, and another Chapter's Task runs
+- [x] A Session edit to a Closed Chapter's file is reverted, and the diff is saved in `logs/*.protected.diff`
+- [x] A `fix book build` Session's edit to a Closed Chapter's file is kept
+- [x] The fake agent handles `touch closed chapter`
+- [x] The common and review prompts are updated as described
+- [x] The test suite passes
+
+## Comments
+
+- 2026-11-22 Implemented in 42854e0, 1200db1 (common, review prompts).

@@ -4,12 +4,16 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Spec: `.scratch/converging-chapters/spec.md`. Detailed steps: the matching task in `docs/superpowers/plans/2026-11-22-converging-chapters.md`. Behaviour source of truth: `docs/superpowers/specs/2026-11-08-agent-loop-design.md`. Tests go through the one seam: `tests/test_loop.sh` with the fake agent, checking files, commits and exit status only. (Task 5; the write prompt part of Task 9)
 
-- [ ] Full lifecycle: one Proposed Chapter is opened, its Task runs, the close Session runs third, the Chapter is `[x]`, `chapter closed: @slug` is printed, then Finished with exit 0
-- [ ] The close prompt lists `[!]`, `[F]` and `[-]` Tasks of the Chapter, not `[x]` ones
-- [ ] A close Session with a non-zero exit leaves the Chapter's marker unchanged
-- [ ] The write prompt is updated as described
-- [ ] The test suite passes
+- [x] Full lifecycle: one Proposed Chapter is opened, its Task runs, the close Session runs third, the Chapter is `[x]`, `chapter closed: @slug` is printed, then Finished with exit 0
+- [x] The close prompt lists `[!]`, `[F]` and `[-]` Tasks of the Chapter, not `[x]` ones
+- [x] A close Session with a non-zero exit leaves the Chapter's marker unchanged
+- [x] The write prompt is updated as described
+- [x] The test suite passes
+
+## Comments
+
+- 2026-11-22 Implemented in d5de45f, 1200db1 (write prompt).

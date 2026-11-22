@@ -4,12 +4,16 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Spec: `.scratch/converging-chapters/spec.md`. Detailed steps: the matching task in `docs/superpowers/plans/2026-11-22-converging-chapters.md`. Behaviour source of truth: `docs/superpowers/specs/2026-11-08-agent-loop-design.md`. Tests go through the one seam: `tests/test_loop.sh` with the fake agent, checking files, commits and exit status only. (Task 2)
 
-- [ ] `init` creates `CHAPTERS.md`, with its format explained
-- [ ] The startup check fails when `CHAPTERS.md` is missing
-- [ ] With an empty backlog and no Open or Proposed Chapter: no Session runs, `project finished` is journaled and printed, one commit is made, exit 0
-- [ ] `DONE` is no longer read; grepping `loop.sh`, `prompts`, `template` and `tests` for `DONE`, `backlog empty` and `extend the plan` finds nothing
-- [ ] Test `setup()` creates an empty `CHAPTERS.md`; the suite passes
+- [x] `init` creates `CHAPTERS.md`, with its format explained
+- [x] The startup check fails when `CHAPTERS.md` is missing
+- [x] With an empty backlog and no Open or Proposed Chapter: no Session runs, `project finished` is journaled and printed, one commit is made, exit 0
+- [x] `DONE` is no longer read; grepping `loop.sh`, `prompts`, `template` and `tests` for `DONE`, `backlog empty` and `extend the plan` finds nothing
+- [x] Test `setup()` creates an empty `CHAPTERS.md`; the suite passes
+
+## Comments
+
+- 2026-11-22 Implemented in a0e63a1, 7e3c2d9 (startup check and template tests).

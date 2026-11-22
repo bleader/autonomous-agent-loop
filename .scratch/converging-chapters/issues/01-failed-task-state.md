@@ -4,11 +4,15 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Spec: `.scratch/converging-chapters/spec.md`. Detailed steps: the matching task in `docs/superpowers/plans/2026-11-22-converging-chapters.md`. Behaviour source of truth: `docs/superpowers/specs/2026-11-08-agent-loop-design.md`. Tests go through the one seam: `tests/test_loop.sh` with the fake agent, checking files, commits and exit status only. (Task 1)
 
-- [ ] An unknown-type Task is marked `[F]` without running the agent, and a journal line is written
-- [ ] A Task that crashes 3 times in a row is marked `[F]`, and the next Task then runs
-- [ ] A `BLOCKED:` reply still marks `[!]`
-- [ ] The test suite passes
+- [x] An unknown-type Task is marked `[F]` without running the agent, and a journal line is written
+- [x] A Task that crashes 3 times in a row is marked `[F]`, and the next Task then runs
+- [x] A `BLOCKED:` reply still marks `[!]`
+- [x] The test suite passes
+
+## Comments
+
+- 2026-11-22 Implemented in 9ef4092.

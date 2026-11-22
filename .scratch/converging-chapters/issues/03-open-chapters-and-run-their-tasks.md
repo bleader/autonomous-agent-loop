@@ -4,15 +4,19 @@
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Spec: `.scratch/converging-chapters/spec.md`. Detailed steps: the matching task in `docs/superpowers/plans/2026-11-22-converging-chapters.md`. Behaviour source of truth: `docs/superpowers/specs/2026-11-08-agent-loop-design.md`. Tests go through the one seam: `tests/test_loop.sh` with the fake agent, checking files, commits and exit status only. (Tasks 3 and 4, merged; the relevant parts of Task 9 for prompts and template seed)
 
-- [ ] With 3 Proposed Chapters and `MAX_CHAPTERS=2`, the first two become `[>]` in order and the third stays Proposed
-- [ ] The opening Session's tagged research Task runs next, and the opening is journaled
-- [ ] The prompt contains `## Chapters` and the Chapter lines
-- [ ] Progress lines show Chapter counts and stay within 120 characters; the existing progress checks are updated
-- [ ] A stray book build fix runs before Chapter Tasks; the first Open Chapter's Task runs before the second's
-- [ ] The fake agent handles `open chapter` by appending one tagged research Task
-- [ ] The seed Task, plan prompt and common prompt are updated as described; prompts stay short
-- [ ] The test suite passes
+- [x] With 3 Proposed Chapters and `MAX_CHAPTERS=2`, the first two become `[>]` in order and the third stays Proposed
+- [x] The opening Session's tagged research Task runs next, and the opening is journaled
+- [x] The prompt contains `## Chapters` and the Chapter lines
+- [x] Progress lines show Chapter counts and stay within 120 characters; the existing progress checks are updated
+- [x] A stray book build fix runs before Chapter Tasks; the first Open Chapter's Task runs before the second's
+- [x] The fake agent handles `open chapter` by appending one tagged research Task
+- [x] The seed Task, plan prompt and common prompt are updated as described; prompts stay short
+- [x] The test suite passes
+
+## Comments
+
+- 2026-11-22 Implemented in 7251d78, 1200db1 (prompts, seed).
