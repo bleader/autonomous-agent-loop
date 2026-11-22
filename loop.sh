@@ -108,7 +108,7 @@ while (( n++ < MAX_SESSIONS )); do
   type=$(sed -E 's/^- \[ \] \[([a-z]+)\].*/\1/' <<< "$task")
   status "tasks: $(grep -c '^- \[x\]' BACKLOG.md) done, $(grep -c "$OPEN" BACKLOG.md) open, $(grep -c '^- \[!\]' BACKLOG.md) blocked | next: $msg"
   if [[ $type == common || ! -f $(prompt_file "$type") ]]; then
-    mark "$task" '!'
+    mark "$task" F
     journal "$msg — unknown task type"
     commit "$msg"
     continue
@@ -136,7 +136,7 @@ while (( n++ < MAX_SESSIONS )); do
     [[ $task == "$last_failed" ]] && task_fails=$((task_fails + 1)) || task_fails=1
     last_failed=$task
     summary="agent failed (exit $rc, see $log.err)"
-    if (( task_fails >= 3 )); then mark "$task" '!'; summary+=", 3rd failure: blocked"; fi
+    if (( task_fails >= 3 )); then mark "$task" F; summary+=", 3rd failure: failed"; fi
   else
     fails=0 task_fails=0 last_failed=
     if grep -q '^DONE' <<< "$summary"; then finished=1

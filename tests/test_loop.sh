@@ -63,10 +63,10 @@ MAX_SESSIONS=1 run
 check "done" "grep -qxF -- '- [x] [write] no reply' BACKLOG.md"
 check "journaled" "grep -q '(no REPLY.txt) .*Let me check' JOURNAL.md"
 
-echo "# unknown type is blocked without running the agent"
+echo "# unknown type is failed without running the agent"
 setup "- [ ] [dance] wiggle"
 MAX_SESSIONS=1 run
-check "blocked" "grep -qxF -- '- [!] [dance] wiggle' BACKLOG.md"
+check "failed" "grep -qxF -- '- [F] [dance] wiggle' BACKLOG.md"
 check "journaled" "grep -q 'unknown task type' JOURNAL.md"
 check "agent not run" '[[ ! -e logs/fake-args.log ]]'
 
@@ -102,10 +102,10 @@ MAX_SESSIONS=1 run
 check "done" "grep -qxF -- '- [x] [write] add followup' BACKLOG.md"
 check "followup queued" "grep -qxF -- '- [ ] [write] followup task' BACKLOG.md"
 
-echo "# 3 failures on one task mark it blocked"
+echo "# 3 failures on one task mark it failed"
 setup "- [ ] [write] crash" "- [ ] [write] after"
 MAX_SESSIONS=4 run
-check "crash blocked" "grep -qxF -- '- [!] [write] crash' BACKLOG.md"
+check "crash failed" "grep -qxF -- '- [F] [write] crash' BACKLOG.md"
 check "next task runs" "grep -qxF -- '- [x] [write] after' BACKLOG.md"
 
 echo "# 5 consecutive failures stop the loop"
