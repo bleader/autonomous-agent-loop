@@ -22,6 +22,7 @@ MAX_SESSIONS=${MAX_SESSIONS:-50}
 SESSION_TIMEOUT=${SESSION_TIMEOUT:-20m}
 MAX_OPEN=${MAX_OPEN:-40}
 MAX_CHAPTERS=${MAX_CHAPTERS:-2}
+CHAPTER_BUDGET=${CHAPTER_BUDGET:-15}
 PROTECTED=(AGENTS.md prompts)
 OPEN='^- \[ \] \['
 
@@ -52,6 +53,26 @@ set_chapter() { sed -i -E "s/^- \[.\] ($1:)/- [$2] \1/" CHAPTERS.md; }
 
 # chapter_tasks SLUG [MARKER]: the chapter's backlog tasks, open ones by default
 chapter_tasks() { grep -E "^- \[${2:- }\] \[[a-z]+\] @$1( |\$)" BACKLOG.md; }
+
+# drop SLUG TYPE: mark the chapter's open tasks of TYPE (a regex) dropped
+drop() { sed -i -E "s/^- \[ \] (\[$2\] @$1( |\$))/- [-] \1/" BACKLOG.md; }
+
+# chapter_sessions SLUG: journaled sessions of the chapter since it last opened
+chapter_sessions() {
+  awk -v s="$1" 'index($0, "open chapter @" s ":") { n = 0; next }
+    index($0, "] @" s " ") { n++ } END { print n + 0 }' JOURNAL.md
+}
+
+# update_chapters: wrap up chapters over budget, drop tasks they no longer take
+update_chapters() {
+  local s
+  for s in $(chapters '>'); do
+    (( $(chapter_sessions "$s") >= CHAPTER_BUDGET )) || continue
+    set_chapter "$s" '~'
+    journal "chapter wrapping up: @$s, budget of $CHAPTER_BUDGET sessions used"
+  done
+  for s in $(chapters '~'); do drop "$s" research; done
+}
 
 # mark TASK STATE: set the marker of the first backlog line equal to TASK
 mark() {
@@ -134,6 +155,7 @@ while (( n++ < MAX_SESSIONS )); do
   [[ -e STOP ]] && { echo "STOP file found, exiting"; break; }
   git add -A && { git diff --cached --quiet || git commit -qm "human edits"; }
 
+  update_chapters
   task=$(pick_task)
   if [[ -z $task ]]; then
     echo "project finished: every chapter closed, none proposed"

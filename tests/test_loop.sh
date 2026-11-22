@@ -201,6 +201,30 @@ MAX_SESSIONS=1 run
 check "still open" "grep -qxF -- '- [>] crash: qc' CHAPTERS.md"
 check "no closing announced" "! grep -q 'chapter closed: @' logs/loop.out"
 
+echo "# over budget, a chapter wraps up: research dropped, writing goes on"
+setup "- [ ] [research] @a three" "- [ ] [write] @a more research" "- [ ] [write] @a section"
+echo "- [>] a: qa" > CHAPTERS.md
+printf '%s\n' "2026-01-01 00:00 [plan] open chapter @a: qa — opened" \
+  "2026-01-01 00:01 [research] @a one — ok" "2026-01-01 00:02 [research] @a two — ok" > JOURNAL.md
+git add -A && git commit -qm history
+CHAPTER_BUDGET=2 MAX_SESSIONS=2 run
+check "wrapping up" "grep -qxF -- '- [~] a: qa' CHAPTERS.md"
+check "research dropped" "grep -qxF -- '- [-] [research] @a three' BACKLOG.md"
+check "writing goes on" "grep -qxF -- '- [x] [write] @a more research' BACKLOG.md && grep -qxF -- '- [x] [write] @a section' BACKLOG.md"
+check "later research dropped" "grep -qxF -- '- [-] [research] @a later' BACKLOG.md"
+check "journaled" "grep -q 'chapter wrapping up: @a' JOURNAL.md"
+
+echo "# a reopened chapter gets a fresh budget"
+setup "- [ ] [research] @a again"
+echo "- [>] a: qa" > CHAPTERS.md
+printf '%s\n' "2026-01-01 00:00 [plan] open chapter @a: qa — opened" \
+  "2026-01-01 00:01 [research] @a one — ok" "2026-01-01 00:02 [research] @a two — ok" \
+  "2026-01-02 00:00 [plan] open chapter @a: qa — reopened" > JOURNAL.md
+git add -A && git commit -qm history
+CHAPTER_BUDGET=2 MAX_SESSIONS=1 run
+check "still open" "grep -qxF -- '- [>] a: qa' CHAPTERS.md"
+check "research ran" "grep -qxF -- '- [x] [research] @a again' BACKLOG.md"
+
 echo "# init creates a project the loop accepts once AGENTS.md is filled in"
 cd "$(mktemp -d)" || exit 1
 "$root/loop.sh" init p > /dev/null
