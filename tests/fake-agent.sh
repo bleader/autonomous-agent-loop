@@ -8,7 +8,6 @@ printf 'Let me check the backlog. I must write BLOCKED if stuck.' >&3
 case $task in
   *"process inbox"*) : > INBOX.md; echo "inbox processed" ;;
   *"prune backlog"*) sed -i '/^- \[ \]/d' BACKLOG.md; echo "pruned" ;;
-  *"backlog empty"*) echo "nothing left"; echo "DONE" ;;
   *"block me"*) echo "BLOCKED: no sources" ;;
   *crash*) echo "boom" >&2; exit 1 ;;
   *"touch protected"*) echo hacked >> AGENTS.md; echo "edited" ;;

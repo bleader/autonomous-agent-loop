@@ -24,7 +24,7 @@ MAX_OPEN=${MAX_OPEN:-40}
 PROTECTED=(AGENTS.md prompts)
 OPEN='^- \[ \] \['
 
-for f in AGENTS.md BACKLOG.md INBOX.md JOURNAL.md; do
+for f in AGENTS.md BACKLOG.md CHAPTERS.md INBOX.md JOURNAL.md; do
   [[ -e $f ]] || { echo "missing $f: run loop.sh from a project created with loop.sh init" >&2; exit 1; }
 done
 grep -q '<topic in one sentence>' AGENTS.md && { echo "describe the topic in AGENTS.md first" >&2; exit 1; }
@@ -40,20 +40,27 @@ prompt_file() {
   if [[ -f prompts/$1.md ]]; then echo "prompts/$1.md"; else echo "$TOOL/prompts/$1.md"; fi
 }
 
+# chapters MARKER: slugs of the chapters whose marker matches MARKER, a regex
+# character (' ' proposed, '>' open, '~' wrapping up, 'x' closed), in file order
+chapters() { sed -nE "s/^- \[$1\] ([a-z0-9-]+):.*/\1/p" CHAPTERS.md; }
+
 # mark TASK STATE: set the marker of the first backlog line equal to TASK
 mark() {
   T=$1 S=$2 awk '!done && $0 == ENVIRON["T"] { $0 = "- [" ENVIRON["S"] "]" substr($0, 6); done = 1 } 1' \
     BACKLOG.md > BACKLOG.md.tmp && mv BACKLOG.md.tmp BACKLOG.md
 }
 
+# pick_task: print the next task line, or nothing when the project is Finished
 pick_task() {
-  local open
+  local open slugs t
   open=$(grep -c "$OPEN" BACKLOG.md)
-  if grep -q '[^[:space:]]' INBOX.md; then echo "- [ ] [plan] process inbox"
-  elif (( open > MAX_OPEN )); then echo "- [ ] [plan] prune backlog to under $MAX_OPEN open tasks"
-  elif (( open > 0 )); then grep -m1 "$OPEN" BACKLOG.md
-  else echo "- [ ] [plan] backlog empty: extend the plan or write DONE to REPLY.txt"
-  fi
+  if grep -q '[^[:space:]]' INBOX.md; then echo "- [ ] [plan] process inbox"; return; fi
+  if (( open > MAX_OPEN )); then echo "- [ ] [plan] prune backlog to under $MAX_OPEN open tasks"; return; fi
+  # tasks of no known chapter first: the seed task, book build fixes, strays
+  slugs=$(chapters . | paste -sd '|')
+  # %none% never matches: slugs are [a-z0-9-]
+  t=$(grep "$OPEN" BACKLOG.md | grep -vE "^- \[ \] \[[a-z]+\] @(${slugs:-%none%})( |\$)" | head -n 1)
+  [[ $t ]] && { echo "$t"; return; }
 }
 
 # build_prompt: AGENTS.md is left out because maki loads it on its own
@@ -104,6 +111,12 @@ while (( n++ < MAX_SESSIONS )); do
   git add -A && { git diff --cached --quiet || git commit -qm "human edits"; }
 
   task=$(pick_task)
+  if [[ -z $task ]]; then
+    echo "project finished: every chapter closed, none proposed"
+    journal "project finished"
+    commit "project finished"
+    break
+  fi
   msg=${task#- \[ \] }
   type=$(sed -E 's/^- \[ \] \[([a-z]+)\].*/\1/' <<< "$task")
   status "tasks: $(grep -c '^- \[x\]' BACKLOG.md) done, $(grep -c "$OPEN" BACKLOG.md) open, $(grep -c '^- \[!\]' BACKLOG.md) blocked | next: $msg"
@@ -130,7 +143,6 @@ while (( n++ < MAX_SESSIONS )); do
   [[ -e REPLY.txt ]] && mv REPLY.txt "$log.reply"
   restore_protected "$log"
 
-  finished=
   if (( rc != 0 )); then
     fails=$((fails + 1))
     [[ $task == "$last_failed" ]] && task_fails=$((task_fails + 1)) || task_fails=1
@@ -139,10 +151,7 @@ while (( n++ < MAX_SESSIONS )); do
     if (( task_fails >= 3 )); then mark "$task" F; summary+=", 3rd failure: failed"; fi
   else
     fails=0 task_fails=0 last_failed=
-    if grep -q '^DONE' <<< "$summary"; then finished=1
-    elif grep -q '^BLOCKED' <<< "$summary"; then mark "$task" '!'
-    else mark "$task" x
-    fi
+    if grep -q '^BLOCKED' <<< "$summary"; then mark "$task" '!'; else mark "$task" x; fi
   fi
   [[ $type == write || $type == plan ]] && check_book
 
@@ -150,7 +159,6 @@ while (( n++ < MAX_SESSIONS )); do
   commit "$msg"
   took=$((SECONDS - start))
   status "finished in $((took / 60))m$(printf '%02d' $((took % 60)))s: ${summary//$'\n'/ }"
-  [[ $finished ]] && { echo "agent replied DONE, exiting"; break; }
   (( fails >= 5 )) && { echo "5 consecutive agent failures, exiting" >&2; exit 1; }
 done
 exit 0

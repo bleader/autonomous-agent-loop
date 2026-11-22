@@ -17,7 +17,7 @@ setup() {
   git init -q
   mkdir notes logs
   echo goal > AGENTS.md
-  : > INBOX.md; : > JOURNAL.md; : > notes/INDEX.md; : > BACKLOG.md
+  : > INBOX.md; : > JOURNAL.md; : > notes/INDEX.md; : > BACKLOG.md; : > CHAPTERS.md
   for t in "$@"; do echo "$t" >> BACKLOG.md; done
   printf 'logs/\nSTOP\n' > .gitignore
   git add -A && git commit -qm init
@@ -89,12 +89,15 @@ MAX_OPEN=2 MAX_SESSIONS=1 run
 check "journaled" "grep -q 'prune backlog' JOURNAL.md"
 check "pruned" "! grep -q '^- \[ \]' BACKLOG.md"
 
-echo "# empty backlog asks plan, DONE stops the loop"
+echo "# nothing left to pick: the project is Finished"
 setup
+echo "- [x] a: done already" > CHAPTERS.md && git commit -qam chapters
 MAX_SESSIONS=5 run
-check "one session" '[[ $(commits) == 2 ]]'
+check "no session run" '[[ ! -e logs/fake-args.log ]]'
+check "one finish commit" '[[ $(commits) == 3 ]]'
+check "journaled" "grep -q 'project finished' JOURNAL.md"
+check "announced" "grep -q 'project finished' logs/loop.out"
 check "exit 0" '[[ $status == 0 ]]'
-check "journaled" "grep -q 'backlog empty' JOURNAL.md"
 
 echo "# follow-up tasks appended by the agent survive marking"
 setup "- [ ] [write] add followup"
@@ -153,7 +156,7 @@ check "diff kept" 'grep -q sneaky logs/*.protected.diff'
 echo "# init creates a project the loop accepts once AGENTS.md is filled in"
 cd "$(mktemp -d)" || exit 1
 "$root/loop.sh" init p > /dev/null
-check "project created" '[[ -f p/AGENTS.md && -f p/BACKLOG.md && -f p/book/book.toml && $(git -C p rev-list --count HEAD) == 1 ]]'
+check "project created" '[[ -f p/AGENTS.md && -f p/BACKLOG.md && -f p/CHAPTERS.md && -f p/book/book.toml && $(git -C p rev-list --count HEAD) == 1 ]]'
 check "init refuses a non-empty dir" '! "$root/loop.sh" init p 2> /dev/null'
 check "template AGENTS.md is refused" '! (cd p && MODEL=x MAX_SESSIONS=0 "$root/loop.sh" 2> /dev/null)'
 echo "real goal" > p/AGENTS.md
