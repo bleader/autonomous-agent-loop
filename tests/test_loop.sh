@@ -455,6 +455,52 @@ check "restored" "grep -qxF '**Topic:** a topic' $intro && ! grep -q hacked $int
 check "diff kept" "grep -q hacked logs/*.protected.diff"
 check "journaled" "grep -q 'protected files' JOURNAL.md"
 
+echo "# the Introduction ends with one row per run that had sessions"
+setup "- [ ] [dance] wiggle" "- [ ] [write] touch introduction" "- [ ] [write] crash"
+brief "A title" && mkdir -p book/src
+printf '%s\n' "2026-01-01 00:00 [research] @a before the feature — ok" "2026-01-01 00:01 chapter closed: @old" \
+  "2026-01-02 00:00 run started: agent-loop v1.0" "2026-01-02 00:01 [research] @a one — ok" \
+  "2026-01-02 00:02 [warn] session edited protected files, restored (diff in x)" \
+  "2026-01-02 00:03 [write] @a close chapter: qa — run started: agent-loop v9, chapter closed: @no" "2026-01-02 00:04 chapter closed: @a" \
+  "2026-01-03 00:00 run started: agent-loop v1.1" "2026-01-03 00:01 project finished" > JOURNAL.md
+git add -A && git commit -qm history
+MAX_SESSIONS=0 run
+check "past runs only" '[[ $(tail -n 3 $intro) == "| Date | agent-loop version | Sessions | Chapters closed |
+|---|---|---|---|
+| 2026-01-02 | v1.0 | 2 | 1 |" ]]'
+MAX_SESSIONS=3 run
+check "this run: unknown types and warnings are no sessions" '[[ $(tail -n 2 $intro) == "| 2026-01-02 | v1.0 | 2 | 1 |
+| $(date +%F) | unknown | 2 | 0 |" ]]'
+
+echo "# a journal without a final newline, a task without a space after its type"
+setup "- [ ] [write]a"
+brief "A title" && mkdir -p book/src
+printf '2026-01-02 00:00 run started: agent-loop v1.0\n2026-01-02 00:01 [write] b — ok' > JOURNAL.md
+MAX_SESSIONS=1 run
+check "one row each" '[[ $(tail -n 2 $intro) == "| 2026-01-02 | v1.0 | 1 | 0 |
+| $(date +%F) | unknown | 1 | 0 |" ]]'
+
+echo "# the run history is current in the last commit, however the run stops"
+# check_history NAME ROW: the committed Introduction ends with today's ROW
+check_history() {
+  check "$1" "[[ \$(git show HEAD:$intro | tail -n 1) == '| $(date +%F) | unknown | $2 |' && -z \$(git status --porcelain) ]]"
+}
+setup
+echo "- [ ] alpha: why alpha?" > CHAPTERS.md
+brief "A title" && mkdir -p book/src && MAX_SESSIONS=0 run
+check "no table before the first session" "! grep -q '|' $intro"
+MAX_SESSIONS=10 run
+check_history "Finished" "3 | 1"
+setup "- [ ] [write] a" "- [ ] [write] b"
+brief "A title" && mkdir -p book/src && MAX_SESSIONS=1 run
+check_history "MAX_SESSIONS" "1 | 0"
+setup "- [ ] [write] ask to stop" "- [ ] [write] b"
+brief "A title" && mkdir -p book/src && MAX_SESSIONS=5 run
+check_history "STOP" "1 | 0"
+setup "- [ ] [write] crash a" "- [ ] [write] crash b"
+brief "A title" && mkdir -p book/src && MAX_SESSIONS=10 run
+check_history "repeated failures" "5 | 0"
+
 echo "# without a title field the Introduction is neither generated nor protected"
 setup "- [ ] [write] touch introduction"
 mkdir -p book/src && echo mine > $intro && git add -A && git commit -qm book

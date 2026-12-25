@@ -100,9 +100,17 @@ alone.
 ### Introduction
 
 In an opted-in Project with a `book/src/`, the loop writes
-`book/src/introduction.md` at Run start: the topic, the goal, and notes that
-link to the Tool, the Project's repo and its Brief. No session writes it, and
-hand edits are overwritten.
+`book/src/introduction.md`: the topic, the goal, notes that link to the Tool,
+the Project's repo and its Brief, then the run history. No session writes it,
+and hand edits are overwritten. It is written at Run start and again before
+each session's commit, so it is current however the Run stops, with no extra
+commit.
+
+The run history has one row per Run: date, Tool version, sessions run and
+Chapters closed. It is computed from `JOURNAL.md` only: a row covers the lines
+from one `run started` line to the next. Failed sessions count; `[warn]` lines
+and tasks of an unknown type, which run no agent, don't. Runs with no session
+are left out, as are sessions from before the first `run started` line.
 
 Links come from each repo's `origin` remote, turned into a web address: SSH
 forms become https, a trailing `.git`, user names, passwords, tokens and
@@ -345,7 +353,8 @@ versions and goes on.
    `- [ ] [review] fix book build: <first error line>` to the backlog.
 10. Append `YYYY-MM-DD HH:MM <task> — <summary>` to `JOURNAL.md`, then
     `YYYY-MM-DD HH:MM chapter closed: @slug` if the session closed a Chapter.
-11. Commit everything (see Commits). Every session makes exactly one commit.
+11. Write the Introduction again, then commit everything (see Commits). Every
+    session makes exactly one commit.
 
 Marking a task finds the first line that matches the task line exactly (fixed
 string, awk) and swaps its state marker. Synthetic tasks aren't in the
@@ -465,6 +474,9 @@ text. Plain bash, one `check` helper, no framework. It covers:
 - the Introduction follows the Brief, its links work for SSH and https
   remotes and never carry credentials, and session edits to it are restored,
   all only with a `Title:` field;
+- the run history has the right counts, leaves out Runs with no session and
+  is current in the last commit on Finished, `STOP`, `MAX_SESSIONS` and
+  repeated failures;
 - each Run is recorded with its Tool version, after pending human edits, and
   a notice is printed only when the version changed;
 - closing a Chapter is journaled, a failed close isn't, and loop events don't

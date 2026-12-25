@@ -4,14 +4,14 @@
 
 **Blocked by:** 04
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Spec: `.scratch/readable-output/spec.md`. Terms: `GLOSSARY.md`. Tests go through the one seam: `tests/test_loop.sh` with the fake agent, checking only what a human could see (files, commits, output, prompts, exit status).
 
-- [ ] The Introduction ends with a table with one row per Run: date, Tool version, Sessions run, Chapters closed
-- [ ] The table is computed from the Journal only; `[warn]` lines don't count as Sessions
-- [ ] Runs with no Session are omitted
-- [ ] The table is current in the last commit however the Run stops (Finished, `STOP`, `MAX_SESSIONS`, repeated failures), with no extra commit at the end
-- [ ] A Journal with Sessions from before this feature is handled: they appear in no row and cause no error
-- [ ] The README and the design document describe the new behaviour
-- [ ] The full test suite passes
+- [x] The Introduction ends with a table with one row per Run: date, Tool version, Sessions run, Chapters closed
+- [x] The table is computed from the Journal only; `[warn]` lines don't count as Sessions
+- [x] Runs with no Session are omitted
+- [x] The table is current in the last commit however the Run stops (Finished, `STOP`, `MAX_SESSIONS`, repeated failures), with no extra commit at the end
+- [x] A Journal with Sessions from before this feature is handled: they appear in no row and cause no error
+- [x] The README and the design document describe the new behaviour
+- [x] The full test suite passes

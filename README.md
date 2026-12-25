@@ -35,7 +35,8 @@ In `AGENTS.md`, fill in `Title:`, `Topic:` and `Goal:`, each on one line. The
 loop copies the title into `book/book.toml` at the start of every run, and
 writes the book's Introduction from the topic, the goal and links to this
 tool, your project and its `AGENTS.md`. Links come from each repo's `origin`
-remote, without credentials. Don't edit the Introduction, it is overwritten.
+remote, without credentials. The page ends with a history of the runs: date,
+tool version, sessions and chapters closed. Don't edit it, it is overwritten.
 Then describe the scope, the questions to cover (each with what makes it
 answered), the audience and the style; maki loads it into every session. Each
 question to cover becomes a chapter. The loop refuses to start while one of the three fields is

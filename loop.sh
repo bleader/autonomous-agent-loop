@@ -55,7 +55,11 @@ fi
 mkdir -p logs notes
 touch notes/INDEX.md
 
-journal() { echo "$(date '+%Y-%m-%d %H:%M') $*" >> JOURNAL.md; }
+journal() {
+  # a hand edit may have left out the final newline
+  [[ -n $(tail -c 1 JOURNAL.md) ]] && echo >> JOURNAL.md
+  echo "$(date '+%Y-%m-%d %H:%M') $*" >> JOURNAL.md
+}
 
 # subject PREFIX TITLE: a commit subject of at most 72 characters
 subject() {
@@ -116,7 +120,24 @@ repo_url() {
 # link TEXT URL: a markdown link, or just the text without a URL
 link() { if [[ $2 ]]; then echo "[$1]($2)"; else echo "$1"; fi; }
 
-# write_introduction: generate the book's Introduction from the Brief
+# run_history: a table of the runs that had sessions, from the journal, or nothing
+run_history() {
+  awk '
+    function row() {
+      if (!sessions) return
+      if (!rows++) print "\n## Run history\n\n| Date | agent-loop version | Sessions | Chapters closed |\n|---|---|---|---|"
+      printf "| %s | %s | %d | %d |\n", date, version, sessions, closed
+    }
+    /^[0-9-]+ [0-9:]+ run started: agent-loop / {
+      row(); date = $1; version = $6; sessions = closed = 0; next
+    }
+    !date || $3 == "[warn]" || / — unknown task type$/ { next }
+    $3 ~ /^\[[a-z]+\]/ { sessions++ }
+    /^[0-9-]+ [0-9:]+ chapter closed: @/ { closed++ }
+    END { row() }' JOURNAL.md
+}
+
+# write_introduction: generate the book's Introduction from the Brief and the journal
 write_introduction() {
   [[ $titled && -d book/src ]] || return 0
   local url name branch brief_url=
@@ -145,6 +166,7 @@ write_introduction() {
 - Its source, research notes and history are in $(link "$name" "$url").
 - The questions, scope and style it follows are in $(link AGENTS.md "$brief_url").
 EOF
+  run_history >> book/src/introduction.md
 }
 
 # start_run: record the run and its tool version, tell when the version changed
@@ -316,6 +338,7 @@ while (( n++ < MAX_SESSIONS )); do
   status "tasks: $(grep -c '^- \[x\]' BACKLOG.md) done, $(grep -c "$OPEN" BACKLOG.md) open, $(grep -c '^- \[!\]' BACKLOG.md) blocked | chapters: $(chapters x | wc -l) closed, $(chapters '[>~]' | wc -l) open, $(chapters ' ' | wc -l) proposed | next: $msg"
   if [[ $type == common || ! -f $(prompt_file "$type") ]]; then
     mark "$task" F
+    # run_history knows these lines by their ending
     journal "$msg — unknown task type"
     commit "$prefix: Failed" "$desc" "$task"$'\n\nunknown task type'
     continue
@@ -366,6 +389,7 @@ while (( n++ < MAX_SESSIONS )); do
 
   journal "$msg — ${summary//$'\n'/ }"
   [[ $closing ]] && (( rc == 0 )) && journal "chapter closed: @$closing"
+  write_introduction
   commit "$prefix$outcome" "${title:-$desc}" "$task"$'\n\n'"$summary"
   took=$((SECONDS - start))
   status "finished in $((took / 60))m$(printf '%02d' $((took % 60)))s: ${summary//$'\n'/ }"
