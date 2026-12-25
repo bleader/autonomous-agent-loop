@@ -36,8 +36,8 @@ setup "- [ ] [research] first" "- [ ] [write] second"
 MAX_SESSIONS=2 run
 check "first done" "grep -qxF -- '- [x] [research] first' BACKLOG.md"
 check "second done" "grep -qxF -- '- [x] [write] second' BACKLOG.md"
-check "2 journal lines" '[[ $(wc -l < JOURNAL.md) == 2 ]]'
-check "2 session commits" '[[ $(commits) == 3 ]]'
+check "run start and 2 session journal lines" '[[ $(wc -l < JOURNAL.md) == 3 ]]'
+check "run start and 2 session commits" '[[ $(commits) == 4 ]]'
 check "exit 0" '[[ $status == 0 ]]'
 check "summary is first 3 non-empty lines of REPLY.txt" "grep -q 'line one line two line three$' JOURNAL.md && ! grep -q 'line four' JOURNAL.md"
 check "chat output not journaled" "! grep -q 'Let me check' JOURNAL.md"
@@ -95,7 +95,7 @@ setup
 echo "- [x] a: done already" > CHAPTERS.md && git commit -qam chapters
 MAX_SESSIONS=5 run
 check "no session run" '[[ ! -e logs/fake-args.log ]]'
-check "one finish commit" '[[ $(commits) == 3 ]]'
+check "one finish commit" '[[ $(commits) == 4 ]]'
 check "journaled" "grep -q 'project finished' JOURNAL.md"
 check "announced" "grep -q 'project finished' logs/loop.out"
 check "exit 0" '[[ $status == 0 ]]'
@@ -115,7 +115,7 @@ check "next task runs" "grep -qxF -- '- [x] [write] after' BACKLOG.md"
 echo "# 5 consecutive failures stop the loop"
 setup "- [ ] [write] crash a" "- [ ] [write] crash b"
 MAX_SESSIONS=10 run
-check "stopped after 5 sessions" '[[ $(commits) == 6 ]]'
+check "stopped after 5 sessions" '[[ $(commits) == 7 ]]'
 check "exit message" "grep -q '5 consecutive' logs/loop.out"
 check "exit 1" '[[ $status == 1 ]]'
 
@@ -123,7 +123,7 @@ echo "# STOP file stops before any session"
 setup "- [ ] [write] a"
 touch STOP
 run
-check "no session" '[[ $(commits) == 1 ]]'
+check "no session" '[[ $(commits) == 2 && ! -e logs/fake-args.log ]]'
 
 echo "# edits to protected files are reverted, diff kept"
 setup "- [ ] [write] touch protected"
@@ -170,7 +170,7 @@ echo "# stray tasks first, then the first open chapter's tasks"
 setup "- [ ] [research] @b bee" "- [ ] [research] @a ay" "- [ ] [review] fix book build: boom"
 printf -- '- [>] a: qa\n- [>] b: qb\n' > CHAPTERS.md && git commit -qam chapters
 MAX_SESSIONS=2 run
-check "stray first" "head -n 1 JOURNAL.md | grep -q 'fix book build'"
+check "stray first" "sed -n 2p JOURNAL.md | grep -q 'fix book build'"
 check "first chapter's task next" "grep -qxF -- '- [x] [research] @a ay' BACKLOG.md"
 check "second chapter waits" "grep -qxF -- '- [ ] [research] @b bee' BACKLOG.md"
 
@@ -180,10 +180,11 @@ echo "- [ ] alpha: why alpha?" > CHAPTERS.md && git commit -qam chapters
 MAX_SESSIONS=10 run
 check "closed" "grep -qxF -- '- [x] alpha: why alpha?' CHAPTERS.md"
 check "its task ran" "grep -qxF -- '- [x] [research] @alpha look into it' BACKLOG.md"
-check "close task ran third" "sed -n 3p JOURNAL.md | grep -qF '[write] @alpha close chapter: why alpha?'"
+check "close task ran third" "sed -n 4p JOURNAL.md | grep -qF '[write] @alpha close chapter: why alpha?'"
 check "opening commit has the slug prefix" "git log --format=%s | grep -qxF 'alpha: open chapter: why alpha?'"
 check "closing announced" "grep -qE '^\[3/10\] chapter closed: @alpha$' logs/loop.out"
-check "then Finished" "tail -n 1 JOURNAL.md | grep -q 'project finished' && [[ \$(commits) == 6 ]]"
+check "closing journaled in the same commit" "git show HEAD~1:JOURNAL.md | tail -n 1 | grep -q 'chapter closed: @alpha$'"
+check "then Finished" "tail -n 1 JOURNAL.md | grep -q 'project finished' && [[ \$(commits) == 7 ]]"
 check "exit 0" '[[ $status == 0 ]]'
 
 echo "# the close chapter prompt lists the chapter's tasks not done"
@@ -201,7 +202,12 @@ setup
 echo "- [>] crash: qc" > CHAPTERS.md && git commit -qam chapters
 MAX_SESSIONS=1 run
 check "still open" "grep -qxF -- '- [>] crash: qc' CHAPTERS.md"
-check "no closing announced" "! grep -q 'chapter closed: @' logs/loop.out"
+check "no closing announced" "! grep -q 'chapter closed: @' logs/loop.out JOURNAL.md"
+
+echo "# a stray close chapter task closes nothing"
+setup "- [ ] [write] @ghost close chapter: boo"
+MAX_SESSIONS=1 run
+check "no closing announced or journaled" "! grep -q 'chapter closed: @' logs/loop.out JOURNAL.md"
 
 echo "# over budget, a chapter wraps up: research dropped, writing goes on"
 setup "- [ ] [research] @a three" "- [ ] [write] @a more research" "- [ ] [write] @a section"
@@ -215,6 +221,15 @@ check "research dropped" "grep -qxF -- '- [-] [research] @a three' BACKLOG.md"
 check "writing goes on" "grep -qxF -- '- [x] [write] @a more research' BACKLOG.md && grep -qxF -- '- [x] [write] @a section' BACKLOG.md"
 check "later research dropped" "grep -qxF -- '- [-] [research] @a later' BACKLOG.md"
 check "journaled" "grep -q 'chapter wrapping up: @a' JOURNAL.md"
+
+echo "# loop events in the journal don't count toward the budget"
+setup "- [ ] [research] @a two"
+echo "- [>] a: qa" > CHAPTERS.md
+printf '%s\n' "2026-01-01 00:00 [plan] open chapter @a: qa — opened" "2026-01-01 00:01 [research] @a one — ok" \
+  "2026-01-01 00:02 chapter closed: @a" "2026-01-01 00:03 run started: agent-loop unknown" > JOURNAL.md
+git add -A && git commit -qm history
+CHAPTER_BUDGET=2 MAX_SESSIONS=1 run
+check "research ran" "grep -qxF -- '- [x] [research] @a two' BACKLOG.md"
 
 echo "# a reopened chapter gets a fresh budget"
 setup "- [ ] [research] @a again"
@@ -281,7 +296,7 @@ loop: empty title
 loop: Blocked: block me
 loop: Failed: wiggle
 loop: Failed: crash" ]]'
-check "summary is the 3 lines after the title" "head -n 1 JOURNAL.md | grep -q '— line one line two line three$'"
+check "summary is the 3 lines after the title" "sed -n 2p JOURNAL.md | grep -q '— line one line two line three$'"
 check "no title in journal, output or bodies" "! grep -q TITLE JOURNAL.md logs/loop.out && ! git log --format=%b | grep -q TITLE"
 check "blocked after a title" "grep -qxF -- '- [!] [write] titled block' BACKLOG.md"
 check "blocked reason in the body" "git log --format=%b | grep -qx 'BLOCKED: no sources'"
@@ -297,11 +312,42 @@ loop: $(printf "x%.0s" {1..62})...
 loop: Failed: crash..." ]]'
 check "none over 72" "! git log --format=%s | LC_ALL=C.UTF-8 grep -qE '^.{73}'"
 
+echo "# each run is recorded, after pending human edits"
+setup "- [ ] [write] a"
+echo "new goal" > AGENTS.md
+MAX_SESSIONS=1 run
+check "commits" '[[ $(git log -3 --reverse --format=%s) == "loop: human edits
+loop: run started: agent-loop unknown
+loop: a" ]]'
+check "human edits on their own" '[[ $(git show --format= --name-only HEAD~2) == AGENTS.md ]]'
+check "journaled" "head -n 1 JOURNAL.md | grep -qE '^[0-9-]+ [0-9:]+ run started: agent-loop unknown$'"
+check "no notice on the first run" "! grep -q 'agent-loop changed' logs/loop.out"
+
+echo "# the tool version is recorded, a notice tells when it changed"
+tagged=$(mktemp -d)
+cp -r "$tool/." "$tagged"
+git -C "$tagged" init -q && git -C "$tagged" add -A && git -C "$tagged" commit -qm tool
+hash=$(git -C "$tagged" rev-parse --short HEAD)
+setup "- [ ] [write] a"
+tool=$tagged MAX_SESSIONS=0 run
+check "commit hash without a tag" "tail -n 1 JOURNAL.md | grep -q \"agent-loop $hash$\""
+git -C "$tagged" tag v1.0
+tool=$tagged MAX_SESSIONS=0 run
+check "tag" "tail -n 1 JOURNAL.md | grep -q 'agent-loop v1.0$'"
+check "notice has both versions" "grep 'agent-loop changed' logs/loop.out | grep -F $hash | grep -qF v1.0"
+tool=$tagged MAX_SESSIONS=0 run
+check "no notice for the same version" "! grep -q 'agent-loop changed' logs/loop.out"
+echo "changed" >> "$tagged/prompts/plan.md"
+tool=$tagged MAX_SESSIONS=1 run
+check "uncommitted tool changes" "grep -q 'agent-loop v1.0-dirty$' JOURNAL.md"
+check "the run goes on after a notice" "grep -q 'agent-loop changed' logs/loop.out && grep -qxF -- '- [x] [write] a' BACKLOG.md"
+
 echo "# init creates a project the loop accepts once AGENTS.md is filled in"
 cd "$(mktemp -d)" || exit 1
 "$root/loop.sh" init p > /dev/null
 check "project created" '[[ -f p/AGENTS.md && -f p/BACKLOG.md && -f p/CHAPTERS.md && -f p/book/book.toml && $(git -C p rev-list --count HEAD) == 1 ]]'
 check "chapters format explained" "grep -qF -- '- [marker] slug: question' p/CHAPTERS.md"
+check "init commit has the loop prefix" '[[ $(git -C p log -1 --format=%s) == "loop: init from agent-loop" ]]'
 check "init refuses a non-empty dir" '! "$root/loop.sh" init p 2> /dev/null'
 check "template AGENTS.md is refused" '! (cd p && MODEL=x MAX_SESSIONS=0 "$root/loop.sh" 2> /dev/null)'
 echo "real goal" > p/AGENTS.md

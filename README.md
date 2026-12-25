@@ -54,6 +54,8 @@ MODEL=<provider/model> ~/agent-loop/loop.sh
   with the chapter's slug, or `plan:` or `loop:` outside chapters. `Failed:`
   and `Blocked:` mark sessions that didn't succeed. The commit body has the
   full task and the summary.
+- Versions: each run starts by committing a `run started: agent-loop <version>` line
+  to `JOURNAL.md`, and prints a notice if the tool changed since the last run.
 - Review: closed chapters (`[x]` in `CHAPTERS.md`) are finished; the loop
   won't touch them again. Read them with `mdbook serve book`.
 - Steer: write requests in `INBOX.md`, or edit `CHAPTERS.md`: reorder or
@@ -90,7 +92,7 @@ for p in ~/research/*/; do (cd "$p" && MODEL=<provider/model> ~/agent-loop/loop.
 | `CHAPTERS.md` | loop, you can edit | chapters: `- [ ] slug: question`, proposed `[ ]`, open `[>]`, wrapping up `[~]`, closed `[x]` |
 | `prompts/<type>.md` | you, optional | replaces the tool's prompt of that type, or adds a new task type |
 | `BACKLOG.md` | loop | task queue: `- [ ] [type] @chapter description (refs: ...)` |
-| `JOURNAL.md` | loop | one line per session |
+| `JOURNAL.md` | loop | one line per session, plus run starts, closed chapters and other loop events |
 | `notes/` | loop | research notes, listed in `notes/INDEX.md` |
 | `book/src/` | loop | the book, one folder per chapter |
 | `logs/` | loop | prompt and output of every session (not committed) |

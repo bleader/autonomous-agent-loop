@@ -72,7 +72,7 @@ AGENTS.md          # the Brief: Topic, questions, audience, style
 INBOX.md           # human → loop steering; emptied by plan sessions
 CHAPTERS.md        # chapter list and states
 BACKLOG.md         # typed task queue
-JOURNAL.md         # append-only, one entry per session, written by loop.sh
+JOURNAL.md         # append-only: sessions and loop events, written by loop.sh
 notes/
   INDEX.md         # one line per note: "notes/x.md — one-line summary"
   *.md             # agent memory: one topic/source per file, ≤ ~150 lines
@@ -227,7 +227,7 @@ and works on the current directory as the project.
 ### `loop.sh init DIR`
 
 Refuses a non-empty `DIR`. Otherwise copies `template/` into `DIR`, runs
-`git init` and commits it as `init from agent-loop`.
+`git init` and commits it as `loop: init from agent-loop`.
 
 ### Run settings
 
@@ -251,6 +251,18 @@ Exit 1 with a message if `AGENTS.md`, `BACKLOG.md`, `CHAPTERS.md`,
 `INBOX.md` or `JOURNAL.md` is missing (not a project directory), or if
 `AGENTS.md` still contains the template's `<topic in one sentence>`
 placeholder.
+
+### Run start
+
+After the startup checks, the loop commits pending changes as
+`loop: human edits`, then journals `run started: agent-loop <version>` and
+commits that: one extra commit per Run, belonging to no session.
+
+The version is `git describe --tags --always --dirty` on the Tool: the tag,
+or the commit hash without one, ending in `-dirty` when tracked files have
+uncommitted changes. It is `unknown` when the Tool isn't a git repo. If it
+differs from the last `run started` line, the loop prints a notice with both
+versions and goes on.
 
 ### One iteration
 
@@ -302,7 +314,8 @@ placeholder.
 9. After `write` and `plan` sessions, if `book/book.toml` exists and `mdbook`
    is installed, run `mdbook build book`. On failure, append
    `- [ ] [review] fix book build: <first error line>` to the backlog.
-10. Append `YYYY-MM-DD HH:MM <task> — <summary>` to `JOURNAL.md`.
+10. Append `YYYY-MM-DD HH:MM <task> — <summary>` to `JOURNAL.md`, then
+    `YYYY-MM-DD HH:MM chapter closed: @slug` if the session closed a Chapter.
 11. Commit everything (see Commits). Every session makes exactly one commit.
 
 Marking a task finds the first line that matches the task line exactly (fixed
@@ -317,13 +330,15 @@ with `...` when longer (inside the word if the title has no space).
 - Prefix: the slug if the task has one of a Chapter in `CHAPTERS.md`,
   opening and closing included; otherwise `plan` for plan tasks and `loop`
   for everything else (book build fixes, stray tasks, `human edits`,
-  `project finished`).
+  `run started`, `project finished`).
 - Title: the session's `TITLE:` line, or without one the task description
   without marker, type, slug and refs. `Failed:` or `Blocked:` goes before
   it when the session failed or was blocked.
 - Body: the full task line, then the summary.
 
 Nothing reads commit messages: the loop's own records are in `JOURNAL.md`.
+
+### Output and exit status
 
 Progress on stdout, two lines per session (three when a Chapter closes), cut
 to 120 characters (the full text is in `JOURNAL.md`):
@@ -416,7 +431,12 @@ text. Plain bash, one `check` helper, no framework. It covers:
   duration and summary, and never exceed 120 characters;
 - commit subjects: prefix, title from the reply or the task, `Failed:` and
   `Blocked:`, never over 72 characters; full task and summary in the body;
-- exactly one commit and one journal line per session.
+- each Run is recorded with its Tool version, after pending human edits, and
+  a notice is printed only when the version changed;
+- closing a Chapter is journaled, a failed close isn't, and loop events don't
+  count toward a budget;
+- exactly one commit and one journal line per session, besides Run start and
+  the `chapter closed` line.
 
 **Prompts:** live smoke run on the research machine with its local model, on
 a project created from `examples/agent-loop.md`. It counts as working after

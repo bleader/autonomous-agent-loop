@@ -10,7 +10,7 @@ if [[ ${1:-} == init ]]; then
   dir=${2:?usage: loop.sh init DIR}
   [[ -e $dir && -n $(ls -A "$dir") ]] && { echo "$dir is not empty" >&2; exit 1; }
   mkdir -p "$dir" && cp -r "$TOOL/template/." "$dir" && cd "$dir" \
-    && git init -q && git add -A && git commit -qm "init from agent-loop" || exit 1
+    && git init -q && git add -A && git commit -qm "loop: init from agent-loop" || exit 1
   echo "created $dir: describe the topic in AGENTS.md, then run loop.sh from there"
   exit 0
 fi
@@ -53,6 +53,20 @@ subject() {
 
 # commit PREFIX TITLE [BODY]
 commit() { git add -A && git commit -qm "$(subject "$1" "$2")" ${3:+-m "$3"}; }
+
+commit_human_edits() { git add -A && { git diff --cached --quiet || commit loop "human edits"; }; }
+
+# start_run: record the run and its tool version, tell when the version changed
+start_run() {
+  local version= last
+  # without this check, git would describe a repo the tool merely sits in
+  [[ -e $TOOL/.git ]] && version=$(git -C "$TOOL" describe --tags --always --dirty 2> /dev/null)
+  version=${version:-unknown}
+  last=$(sed -nE 's/^[0-9-]+ [0-9:]+ run started: agent-loop (.*)/\1/p' JOURNAL.md | tail -n 1)
+  [[ $last && $last != "$version" ]] && echo "notice: agent-loop changed since the last run: $last -> $version"
+  journal "run started: agent-loop $version"
+  commit loop "run started: agent-loop $version"
+}
 
 # prompt_file TYPE: the project's own prompt if it has one, else the tool's
 prompt_file() {
@@ -176,10 +190,13 @@ check_book() {
   echo "- [ ] [review] fix book build: $(grep -m1 -i error <<< "$out" || head -n1 <<< "$out")" >> BACKLOG.md
 }
 
+commit_human_edits
+start_run
+
 n=0 fails=0 task_fails=0 last_failed=
 while (( n++ < MAX_SESSIONS )); do
   [[ -e STOP ]] && { echo "STOP file found, exiting"; break; }
-  git add -A && { git diff --cached --quiet || commit loop "human edits"; }
+  commit_human_edits
 
   update_chapters
   task=$(pick_task)
@@ -199,6 +216,8 @@ while (( n++ < MAX_SESSIONS )); do
   if [[ $slug ]] && grep -q "^- \[.\] $slug:" CHAPTERS.md; then prefix=$slug
   elif [[ $type == plan ]]; then prefix=plan
   else prefix=loop; fi
+  # a stray task can name a chapter that doesn't exist
+  [[ $prefix == "$closing" ]] || closing=
   desc=$(sed -E 's/^\[[^]]*\] *//; s/^@[a-z0-9-]+( |$)//; s/^open chapter @[a-z0-9-]+:/open chapter:/; s/ *\(refs:[^)]*\)?//' <<< "$msg")
   desc=${desc:-$msg}
   status "tasks: $(grep -c '^- \[x\]' BACKLOG.md) done, $(grep -c "$OPEN" BACKLOG.md) open, $(grep -c '^- \[!\]' BACKLOG.md) blocked | chapters: $(chapters x | wc -l) closed, $(chapters '[>~]' | wc -l) open, $(chapters ' ' | wc -l) proposed | next: $msg"
@@ -253,6 +272,7 @@ while (( n++ < MAX_SESSIONS )); do
   [[ $type == write || $type == plan ]] && check_book
 
   journal "$msg — ${summary//$'\n'/ }"
+  [[ $closing ]] && (( rc == 0 )) && journal "chapter closed: @$closing"
   commit "$prefix$outcome" "${title:-$desc}" "$task"$'\n\n'"$summary"
   took=$((SECONDS - start))
   status "finished in $((took / 60))m$(printf '%02d' $((took % 60)))s: ${summary//$'\n'/ }"

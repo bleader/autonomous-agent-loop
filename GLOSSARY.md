@@ -46,7 +46,7 @@ The state of a Task the agent ran but could not complete, giving a reason; a hum
 _Avoid_: failed (for this case)
 
 **Failed**:
-The state of a Task the loop could not run: repeated crashes or a type with no prompt.
+The state of a Task the loop could not run: repeated crashes or a type with no prompt. In a commit subject, `Failed:` describes that one Session; its Task may still be open for a retry.
 _Avoid_: blocked (for this case), error
 
 **Dropped**:
