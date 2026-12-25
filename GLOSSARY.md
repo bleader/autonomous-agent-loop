@@ -20,7 +20,7 @@ The subject a Project researches and writes about, stated in its Brief.
 _Avoid_: project, subject
 
 **Brief**:
-The human-owned statement of a Project's Topic, questions to cover, audience and style. Its file is the Project's `AGENTS.md`.
+The human-owned statement of a Project's Topic, book title, goal, questions to cover, audience and style. Its file is the Project's `AGENTS.md`.
 _Avoid_: AGENTS.md (when the content is meant), goal file, prompt
 
 ### Work
@@ -80,3 +80,25 @@ An Open Chapter past its session budget: no new research, only writing and revie
 **Closed Chapter**:
 A Chapter the loop has completed, ready for the human to review. Only the human can reopen it.
 _Avoid_: done chapter, finished chapter
+
+**Introduction**:
+The book's opening page: the Topic, its goal, where the book comes from and the history of its Runs. Drawn from the Brief and the Journal, never researched.
+_Avoid_: preface, about page
+
+**Conclusions**:
+The book's page condensing the answer of each Closed Chapter, plus the findings that cut across Chapters. It adds no new research.
+_Avoid_: summary, abstract
+
+### Follow-up
+
+**Open Question**:
+Something a Chapter leaves unanswered when it closes: either researchable by a Session, or needing a human (a lab test, a decision).
+_Avoid_: gap, todo
+
+**Improvement Pass**:
+Further work, in the same Project, on Open Questions the human selected. Only the human starts one.
+_Avoid_: second pass, refinement
+
+**Follow-up Project**:
+A new Project whose Brief grows out of another Project's Open Questions, for what lies beyond the original Brief.
+_Avoid_: subsequent research, child project
