@@ -18,6 +18,20 @@ one after another and none remembers the others: files are the only memory.
 - Keep every note under 150 lines. If one would grow past that, split it in
   two and update notes/INDEX.md.
 
+## Evidence
+
+- Stay inside the Scope in AGENTS.md: skip out-of-scope topics and source
+  kinds it doesn't accept.
+- Grade each source: **A** primary (official docs, specs, papers, source
+  code, the author's own words), **B** reputable secondary (established
+  publications, expert reviews), **C** anything else (forums, anonymous
+  blogs, marketing). Never rest a claim on C alone.
+- Keep facts and judgments apart. A fact is stated with its source link. A
+  judgment (a conclusion, estimate or comparison) carries one confidence
+  word: almost certain, likely, roughly even, unlikely, almost no chance.
+- When sources disagree, say so and give each side; don't pick silently.
+- Never make a claim stronger than its notes: "likely" stays "likely".
+
 ## Follow-up tasks
 
 If your task's chapter needs more work, append lines to the end of

@@ -1,1 +1,1 @@
-- [ ] [plan] read the questions to cover in AGENTS.md and append one proposed chapter per question to CHAPTERS.md, in the same order
+- [ ] [plan] read the questions to cover in AGENTS.md and append one proposed chapter per question to CHAPTERS.md, in the same order, keeping its "Answered when" part on the same line

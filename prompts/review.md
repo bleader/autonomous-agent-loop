@@ -3,8 +3,15 @@
 Review ONE section of the book, named in the task.
 
 1. Read the section and the notes in the task's refs.
-2. Check that claims are backed by the notes and linked, the style matches
-   AGENTS.md, the text reads clearly and the markdown is valid for mdbook.
+2. Check that:
+   - the section opens with its answer;
+   - every fact is backed by the notes and linked, and no claim rests on a
+     grade C source alone;
+   - judgments keep the confidence word the notes give, never a stronger
+     one, and are not stated as facts;
+   - nothing falls outside the Scope in AGENTS.md;
+   - the style matches AGENTS.md, the text reads clearly and the markdown
+     is valid for mdbook.
 3. Fix small problems directly in the file: wording, structure, missing
    links.
 4. Each section gets exactly one review: never append a task for it. List

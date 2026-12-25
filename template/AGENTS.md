@@ -2,18 +2,37 @@
 
 Research and write a book: **<topic in one sentence>.**
 
-<Context: why this topic, the starting point, what the book should achieve.>
+<Context, in a few lines: how this is done or understood today, what is
+missing or unclear, and who needs the answer.>
+
+## Scope
+
+- Subject: <what exactly is studied, e.g. which systems, methods or events>.
+- Context: <where and when it applies, e.g. platform, field, period>.
+- Out of scope: <neighbouring topics not to research, even if interesting>.
+- Sources: <kinds accepted, e.g. official docs, papers, source code; date
+  range; languages>.
 
 ## Questions to cover
 
-- <question>
-- <question>
+One line per question, each with what makes it answered:
+
+- <question>? Answered when <what the chapter must show or decide>.
+- <question>? Answered when <...>.
 
 ## Audience and style
 
-- <who reads this and what they already know>
-- Plain, direct English. Short paragraphs, concrete examples, no hype.
-- Every factual claim links to its source.
+- Readers: <who they are and what they already know>.
+- Kind of book: <explanation (why and how things work) | reference
+  (facts to look up) | how-to (steps for a goal) | tutorial (learning by
+  doing)>.
+- Each section opens with its answer in one or two sentences, then the
+  reasons, then the evidence.
+- Sentences under 25 words, one idea each, active voice.
+- One term per concept: define it on first use, then don't vary it.
+- Concrete examples over abstractions. No hype, no filler.
+- Every factual claim links to its source. Judgments carry a confidence
+  word (see the prompts' evidence rules).
 
 ## Output
 

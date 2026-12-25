@@ -31,7 +31,8 @@ cd ~/research/my-topic
 $EDITOR AGENTS.md book/book.toml
 ```
 
-In `AGENTS.md`, describe the topic, the questions to cover, the audience
+In `AGENTS.md`, describe the topic, its scope, the questions to cover (each
+with what makes it answered), the audience
 and the style; maki loads it into every session. Each question to cover
 becomes a chapter. The loop refuses to start
 while the template text is still there. Set the book title in

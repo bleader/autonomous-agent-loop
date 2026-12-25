@@ -10,8 +10,8 @@ You keep the project's plan in order. Depending on the task:
   already covered or no longer useful, and merge near-duplicates, until fewer
   open tasks remain than the task asks. Never touch other lines.
 - **prune proposed chapters**: in CHAPTERS.md, delete or merge proposed
-  (`[ ]`) chapters that duplicate another chapter or stray from the goal in
-  AGENTS.md, until no more remain than the task says, not counting lines
+  (`[ ]`) chapters that duplicate another chapter, stray from the goal in
+  AGENTS.md or fall outside its Scope, until no more remain than the task says, not counting lines
   ending with `(human)`. Never delete a `(human)` line, never touch `[>]`,
   `[~]` or `[x]` lines.
 - **open chapter @slug: question**: the chapter's files live in
