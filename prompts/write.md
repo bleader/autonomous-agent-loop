@@ -22,3 +22,17 @@ answer in one paragraph drawn from the chapter's sections (if the question
 says when it is answered, state whether that is met), links to its
 sections, and an `## Open questions` list gathering the open questions
 already there and the tasks under "Chapter tasks not done" below.
+
+Only if a `## Conclusions page` part appears below, also write the chapter's
+entry in the file it names. If a `(<slug>/index.md)` link is already there,
+replace that entry; else add yours, in the order of book/src/SUMMARY.md:
+
+    ## <Chapter title>
+
+    [Read the chapter](<slug>/index.md)
+
+    <The chapter's answer in 2 to 5 sentences.>
+
+Take the answer from index.md: no new research, and keep each judgment's
+confidence word. Don't put the link in the heading. Leave the rest of the
+page as it is, the `<!-- agent-loop: conclusions -->` line included.

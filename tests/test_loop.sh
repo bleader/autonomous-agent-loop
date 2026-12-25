@@ -9,6 +9,7 @@ export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER
 # a tool directory with one-line prompts, so tests don't depend on the real ones
 tool=$(mktemp -d)
 cp "$root/loop.sh" "$tool/"
+cp -r "$root/template" "$tool/"
 mkdir "$tool/prompts"
 for p in common plan research write review; do echo "$p rules" > "$tool/prompts/$p.md"; done
 
@@ -507,11 +508,84 @@ mkdir -p book/src && echo mine > $intro && git add -A && git commit -qm book
 MAX_SESSIONS=1 run
 check "session edit kept, nothing else" '[[ $(paste -sd " " $intro) == "mine hacked" ]]'
 
+echo "# the Conclusions page is created at run start, after the Introduction"
+concl=book/src/conclusions.md
+marker='<!-- agent-loop: conclusions -->'
+# setup_book TASK...: an opted-in project with a book and chapter a open
+setup_book() {
+  setup "$@"
+  brief "A title" && mkdir -p book/src
+  printf '%s\n' '# Summary' '' '[Introduction](introduction.md)' '' '- [A](a/index.md)' > book/src/SUMMARY.md
+  echo "- [>] a: qa" > CHAPTERS.md
+  git add -A && git commit -qm book
+}
+setup_book
+MAX_SESSIONS=0 run
+check "page with the marker" "grep -qxF '$marker' $concl"
+check "entry after the Introduction" '[[ $(sed -n 3,6p book/src/SUMMARY.md) == "[Introduction](introduction.md)
+[Conclusions](conclusions.md)
+
+- [A](a/index.md)" ]]'
+check "in the run start commit" '[[ $(commits) == 3 && -z $(git status --porcelain) ]]'
+MAX_SESSIONS=0 run
+check "created once" '[[ $(grep -c onclusions.md book/src/SUMMARY.md) == 1 ]]'
+setup_book
+sed -i 's/^\[Intro/- [Intro/' book/src/SUMMARY.md
+MAX_SESSIONS=0 run
+check "a numbered Introduction gets a numbered entry" "grep -qxF -- '- [Conclusions](conclusions.md)' book/src/SUMMARY.md"
+setup_book
+sed -i 's/^\[Intro.*/- [Introduction](.\/introduction.md)\n  - [Scope](scope.md)/' book/src/SUMMARY.md
+MAX_SESSIONS=0 run
+check "after the Introduction's own sections" "grep -A 1 Scope book/src/SUMMARY.md | grep -qxF -- '- [Conclusions](conclusions.md)'"
+setup_book
+echo '  - [Conclusion](a/end.md)' >> book/src/SUMMARY.md
+MAX_SESSIONS=0 run
+check "a chapter's own conclusion doesn't count" "grep -qxF '$marker' $concl"
+setup_book
+sed -i '/Intro/d' book/src/SUMMARY.md
+MAX_SESSIONS=0 run
+check "without an Introduction, first entry" '[[ $(sed -n 1,2p book/src/SUMMARY.md) == "# Summary
+[Conclusions](conclusions.md)" ]]'
+setup_book
+echo '- [Conclusions](end/index.md)' >> book/src/SUMMARY.md
+MAX_SESSIONS=0 run
+check "a Conclusions entry elsewhere: no second page" '[[ ! -e $concl && $(grep -c Conclusions book/src/SUMMARY.md) == 1 ]] && grep -q "^notice: .*Conclusions" logs/loop.out'
+setup_book
+echo goal > AGENTS.md
+MAX_SESSIONS=0 run
+check "no title field: no page" '[[ ! -e $concl ]] && ! grep -q Conclusions book/src/SUMMARY.md'
+
+echo "# only a close chapter session is asked for an entry, and no session is added"
+setup_book "- [ ] [write] @a section"
+MAX_SESSIONS=5 run
+check "not asked in other sessions" "! grep -q '^## Conclusions page' logs/*-1.prompt"
+check "asked when closing" "grep -A 1 '^## Conclusions page' logs/*-2.prompt | grep -qxF $concl"
+check "2 sessions" '[[ $(wc -l < logs/fake-args.log) == 2 ]]'
+
+echo "# the loop's page keeps its marker"
+setup_book "- [ ] [write] @a touch conclusions" "- [ ] [write] @a rewrite conclusions" "- [ ] [write] @a delete conclusions"
+MAX_SESSIONS=1 run
+check "session edits kept" "grep -q hacked $concl"
+MAX_SESSIONS=1 run
+check "marker put back" "grep -q rewritten $concl && grep -qxF '$marker' $concl"
+check "and journaled" "grep -q '\[warn\] .*Conclusions' JOURNAL.md"
+MAX_SESSIONS=1 run
+check "deleted page restored" "grep -q rewritten $concl"
+
+echo "# a Conclusions page without the marker is left alone"
+setup_book "- [ ] [write] @a touch conclusions"
+echo mine > $concl && git add -A && git commit -qm mine
+MAX_SESSIONS=2 run
+check "restored" '[[ $(cat $concl) == mine ]]'
+check "diff kept, journaled" "grep -q hacked logs/*.protected.diff && grep -q 'protected files' JOURNAL.md"
+check "closing isn't asked for an entry" "grep -q 'close chapter' logs/*-2.prompt && ! grep -q '^## Conclusions page' logs/*-2.prompt"
+
 echo "# init creates a project the loop accepts once AGENTS.md is filled in"
 cd "$(mktemp -d)" || exit 1
 "$root/loop.sh" init p > /dev/null
 check "project created" '[[ -f p/AGENTS.md && -f p/BACKLOG.md && -f p/CHAPTERS.md && -f p/book/book.toml && $(git -C p rev-list --count HEAD) == 1 ]]'
 check "chapters format explained" "grep -qF -- '- [marker] slug: question' p/CHAPTERS.md"
+check "Conclusions after the Introduction" "grep -A 1 Introduction p/book/src/SUMMARY.md | grep -qxF '[Conclusions](conclusions.md)' && grep -qxF '$marker' p/$concl"
 check "init commit has the loop prefix" '[[ $(git -C p log -1 --format=%s) == "loop: init from agent-loop" ]]'
 check "init refuses a non-empty dir" '! "$root/loop.sh" init p 2> /dev/null'
 check "template AGENTS.md is refused" '! (cd p && MODEL=x MAX_SESSIONS=0 "$root/loop.sh" 2> /dev/null)'

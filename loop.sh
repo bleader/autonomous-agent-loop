@@ -25,6 +25,9 @@ MAX_CHAPTERS=${MAX_CHAPTERS:-2}
 CHAPTER_BUDGET=${CHAPTER_BUDGET:-15}
 MAX_PROPOSED=${MAX_PROPOSED:-10}
 PROTECTED=(AGENTS.md prompts)
+CONCLUSIONS=book/src/conclusions.md
+# the loop owns the Conclusions page only if it has this line
+CONCLUSIONS_MARKER='<!-- agent-loop: conclusions -->'
 OPEN='^- \[ \] \['
 
 for f in AGENTS.md BACKLOG.md CHAPTERS.md INBOX.md JOURNAL.md; do
@@ -50,7 +53,7 @@ grep -q '<topic in one sentence>' AGENTS.md && { echo "describe the topic in AGE
 if [[ $titled ]]; then
   PROTECTED+=(book/src/introduction.md)
 else
-  echo "warning: no Title: field at the top of AGENTS.md, the book's title and Introduction are left alone" >&2
+  echo "warning: no Title: field at the top of AGENTS.md, the book's title, Introduction and Conclusions are left alone" >&2
 fi
 mkdir -p logs notes
 touch notes/INDEX.md
@@ -169,6 +172,32 @@ EOF
   run_history >> book/src/introduction.md
 }
 
+# create_conclusions: add the Conclusions page to a book that has none
+create_conclusions() {
+  local toc=book/src/SUMMARY.md
+  [[ $titled && -f $toc && ! -e $CONCLUSIONS ]] || return 0
+  # the human may have one under another path
+  if grep -iE '^([-*] +)?\[conclusions?\]' "$toc" | grep -vE '\((\./)?conclusions\.md\)' > /dev/null; then
+    echo "notice: SUMMARY.md has its own Conclusions entry, not creating $CONCLUSIONS"
+    return
+  fi
+  cp "$TOOL/template/$CONCLUSIONS" "$CONCLUSIONS"
+  grep -qE '\((\./)?conclusions\.md\)' "$toc" && return
+  # after the Introduction and its sections, as the same kind of entry, else first
+  awk -v intro="$(grep -cE '\((\./)?introduction\.md\)' "$toc")" '
+    function add() { print bullet "[Conclusions](conclusions.md)"; found = 0; done = 1 }
+    found && !/^[[:space:]]+[^[:space:]]/ { add() }
+    { print }
+    !found && !done && (intro ? /\((\.\/)?introduction\.md\)/ : NR == 1) {
+      if (intro) { bullet = $0; sub(/\[.*/, "", bullet) }
+      found = 1
+    }
+    END { if (found) add() }' "$toc" > "$toc.tmp" && mv "$toc.tmp" "$toc"
+}
+
+# owns_conclusions: whether the loop owns the Conclusions page as last committed
+owns_conclusions() { [[ $titled && $(git show "HEAD:$CONCLUSIONS" 2> /dev/null) == *"$CONCLUSIONS_MARKER"* ]]; }
+
 # start_run: record the run and its tool version, tell when the version changed
 start_run() {
   local version= last
@@ -180,6 +209,7 @@ start_run() {
   journal "run started: agent-loop $version"
   set_book_title
   write_introduction
+  create_conclusions
   commit loop "run started: agent-loop $version"
 }
 
@@ -260,6 +290,7 @@ build_prompt() {
   if [[ $closing ]]; then
     printf '\n## Chapter tasks not done\n'
     chapter_tasks "$closing" '[!F-]'
+    owns_conclusions && printf '\n## Conclusions page\n%s\n' "$CONCLUSIONS"
   fi
   printf '\n## Chapters\n'
   cat CHAPTERS.md
@@ -269,12 +300,25 @@ build_prompt() {
   tail -n 20 JOURNAL.md
 }
 
+# keep_conclusions: a session rewriting the loop's page may lose it or its marker
+keep_conclusions() {
+  owns_conclusions || return 0
+  [[ -e $CONCLUSIONS ]] || git checkout HEAD -- "$CONCLUSIONS"
+  grep -qF -- "$CONCLUSIONS_MARKER" "$CONCLUSIONS" && return
+  printf '\n%s\n' "$CONCLUSIONS_MARKER" >> "$CONCLUSIONS"
+  journal "[warn] the Conclusions page lost its marker during a session, put back"
+}
+
 # restore_protected LOG: undo session edits to protected files, keeping a diff
 restore_protected() {
   local changed f s paths=("${PROTECTED[@]}")
   # closed chapters are frozen, except to fix the book build
   if [[ $msg != *"fix book build"* ]]; then
     for s in $(chapters x); do paths+=("book/src/$s"); done
+  fi
+  # without the marker, the Conclusions page is the human's
+  if [[ $titled ]] && ! owns_conclusions && git cat-file -e "HEAD:$CONCLUSIONS" 2> /dev/null; then
+    paths+=("$CONCLUSIONS")
   fi
   changed=$(git status --porcelain -uall -- "${paths[@]}" | cut -c4-)
   [[ -z $changed ]] && return
@@ -364,6 +408,7 @@ while (( n++ < MAX_SESSIONS )); do
     summary="(no REPLY.txt) $(tail -c 200 "$log.out")"
   fi
   [[ -e REPLY.txt ]] && mv REPLY.txt "$log.reply"
+  keep_conclusions
   restore_protected "$log"
 
   if (( rc != 0 )); then

@@ -15,6 +15,9 @@ case $task in
   *"block me"*) echo "BLOCKED: no sources" ;;
   *crash*) echo "boom" >&2; exit 1 ;;
   *"ask to stop"*) touch STOP; echo "stopping" ;;
+  *"touch conclusions"*) echo hacked >> book/src/conclusions.md; echo "edited" ;;
+  *"rewrite conclusions"*) echo rewritten > book/src/conclusions.md; echo "edited" ;;
+  *"delete conclusions"*) rm book/src/conclusions.md; echo "edited" ;;
   *"touch introduction"*) echo hacked >> book/src/introduction.md; echo "edited" ;;
   *"touch protected"*) echo hacked >> AGENTS.md; echo "edited" ;;
   *"override prompt"*) mkdir -p prompts; echo sneaky > prompts/review.md; echo "edited" ;;

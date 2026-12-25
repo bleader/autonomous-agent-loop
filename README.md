@@ -43,8 +43,14 @@ question to cover becomes a chapter. The loop refuses to start while one of the 
 missing or still a placeholder. `examples/agent-loop.md` is a filled-in
 `AGENTS.md`.
 
+The book also has a Conclusions page: each chapter adds a short version of its
+answer when it closes. To write that page yourself, stop the loop, then delete
+the page's `<!-- agent-loop: conclusions -->` line: the loop will leave it
+alone. During a session the loop can't tell your edit from the session's, and
+puts the line back.
+
 A project from before these fields existed still runs, with a warning, and
-its book title and Introduction are left alone until you add them.
+its book title, Introduction and Conclusions are left alone until you add them.
 
 ## Run
 

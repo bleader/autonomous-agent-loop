@@ -11,6 +11,7 @@ one after another and none remembers the others: files are the only memory.
   edit INBOX.md.
 - If AGENTS.md has a `Title:` field, never edit book/src/introduction.md:
   the loop writes it.
+- Never edit book/src/conclusions.md unless your task needs it.
 - Never run git. Never change the marker (`[ ]`, `[x]`, `[>]`...) of a task
   in BACKLOG.md or of a chapter in CHAPTERS.md.
 - Never edit a closed chapter (`[x]` in CHAPTERS.md) or its files.

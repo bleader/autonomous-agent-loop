@@ -57,6 +57,7 @@ template/          # copied into each new project by `init`
   CHAPTERS.md      # empty chapter list, with its format explained
   INBOX.md JOURNAL.md notes/INDEX.md
   book/book.toml book/src/SUMMARY.md book/src/introduction.md
+  book/src/conclusions.md
   .gitignore       # logs/, STOP, book/book/
 examples/
   agent-loop.md    # filled-in Brief for the first Topic
@@ -94,8 +95,8 @@ Ownership in a project:
 The Brief has three single-line fields before its first `## ` heading:
 `Title:`, `Topic:` and `Goal:`. A `Title:` field opts the Project in to the
 parts of the book the loop generates. Without it (a Project older than the
-fields) the loop warns, runs, and leaves the book title and the Introduction
-alone.
+fields) the loop warns, runs, and leaves the book title, the Introduction and
+the Conclusions alone.
 
 ### Introduction
 
@@ -121,6 +122,26 @@ and the Gitea/Forgejo form for every other host (wrong for GitLab). It is left
 out on a detached HEAD or a branch name with unusual characters. An SSH host
 alias (`git@work:me/book`) can't be told from a real host and gives a dead
 link.
+
+### Conclusions
+
+`book/src/conclusions.md` condenses the answer of each Closed Chapter, in book
+order, and adds no new research. The `close chapter` session writes or
+replaces its own Chapter's entry, so no extra session is used. Its prompt has
+a `## Conclusions page` part only when the loop owns the page.
+
+The loop owns the page if it has the hidden line
+`<!-- agent-loop: conclusions -->`. If a session drops that line the loop puts
+it back with a journal warning, and if a session deletes the page it is
+restored. The human must therefore remove the line while the loop is stopped. In an opted-in
+Project, a page without the line is the human's: session edits to it are
+restored and closing sessions aren't asked for an entry.
+
+The template ships the page, right after the Introduction in `SUMMARY.md`. In
+an opted-in Project without it, the loop creates both at Run start, unless
+`SUMMARY.md` already has a top-level entry called Conclusions at another path.
+The loop then prints a notice and leaves that page alone, but doesn't protect
+it from sessions: only `book/src/conclusions.md` is.
 
 ### Prompt lookup
 
@@ -208,7 +229,8 @@ The loop stops; the human restarts it by adding to INBOX or `CHAPTERS.md`.
 2. prompt for the task type
 3. `## Task` + the task line
 4. `## Chapter tasks not done` + the Chapter's `[!]`, `[F]`, `[-]` tasks
-   (close chapter tasks only)
+   (close chapter tasks only), then `## Conclusions page` + its path if the
+   loop owns that page
 5. `## Chapters` + `CHAPTERS.md`
 6. `## Notes index` + `notes/INDEX.md`
 7. `## Recent journal` + last 20 lines of `JOURNAL.md`
@@ -291,8 +313,9 @@ the three is missing, empty or a `<placeholder>`.
 After the startup checks, the loop commits pending changes as
 `loop: human edits`, then journals `run started: agent-loop <version>`, copies
 the Brief's title into `book/book.toml` (escaped for TOML, other settings
-kept; no file is created if there is none), writes the Introduction, and
-commits that: one extra commit per Run, belonging to no session.
+kept; no file is created if there is none), writes the Introduction,
+creates the Conclusions page if it is missing, and commits that: one extra
+commit per Run, belonging to no session.
 
 The version is `git describe --tags --always --dirty` on the Tool: the tag,
 or the commit hash without one, ending in `-dirty` when tracked files have
@@ -337,8 +360,8 @@ versions and goes on.
    to `logs/<timestamp>-<n>.reply` (so it is never committed). Without
    `REPLY.txt`, the summary is `(no REPLY.txt)` followed by the last 200
    characters of stdout.
-7. Restore protected files (`AGENTS.md`, `prompts/`, the Introduction in
-   opted-in Projects, `book/src/<slug>/` of
+7. Restore protected files (`AGENTS.md`, `prompts/`, the Introduction
+   and a human's Conclusions page in opted-in Projects, `book/src/<slug>/` of
    Closed Chapters unless the task is a book build fix) if the session
    changed, deleted or created any, saving the session's diff to
    `logs/<timestamp>-<n>.protected.diff` first.
@@ -474,6 +497,9 @@ text. Plain bash, one `check` helper, no framework. It covers:
 - the Introduction follows the Brief, its links work for SSH and https
   remotes and never carry credentials, and session edits to it are restored,
   all only with a `Title:` field;
+- the Conclusions page is created once, at the right place; only closing
+  sessions are asked for an entry; its marker survives sessions; a page
+  without the marker is restored; no title, no page;
 - the run history has the right counts, leaves out Runs with no session and
   is current in the last commit on Finished, `STOP`, `MAX_SESSIONS` and
   repeated failures;
