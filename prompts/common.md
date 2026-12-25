@@ -9,6 +9,8 @@ one after another and none remembers the others: files are the only memory.
   from the notes index below. Don't explore the whole repository.
 - Never edit AGENTS.md, JOURNAL.md or prompts/. Only plan sessions
   edit INBOX.md.
+- If AGENTS.md has a `Title:` field, never edit book/src/introduction.md:
+  the loop writes it.
 - Never run git. Never change the marker (`[ ]`, `[x]`, `[>]`...) of a task
   in BACKLOG.md or of a chapter in CHAPTERS.md.
 - Never edit a closed chapter (`[x]` in CHAPTERS.md) or its files.

@@ -14,6 +14,7 @@ case $task in
   *"empty title"*) printf 'TITLE:\nline one\n' ;;
   *"block me"*) echo "BLOCKED: no sources" ;;
   *crash*) echo "boom" >&2; exit 1 ;;
+  *"touch introduction"*) echo hacked >> book/src/introduction.md; echo "edited" ;;
   *"touch protected"*) echo hacked >> AGENTS.md; echo "edited" ;;
   *"override prompt"*) mkdir -p prompts; echo sneaky > prompts/review.md; echo "edited" ;;
   *"no reply"*) ;;

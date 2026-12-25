@@ -86,15 +86,33 @@ Ownership in a project:
 - Human: `AGENTS.md`, `INBOX.md` (plan sessions clear it), `prompts/`.
 - Loop: `BACKLOG.md`, `CHAPTERS.md` (the human may edit it too, see
   Chapters), `JOURNAL.md`, `notes/`, `book/src/`.
-- `loop.sh` restores `AGENTS.md`, `prompts/` and the files of Closed
-  Chapters if a session modifies them.
+- `loop.sh` restores `AGENTS.md`, `prompts/`, the files of Closed Chapters
+  and, in opted-in Projects, the Introduction if a session modifies them.
 
 ### Brief fields
 
 The Brief has three single-line fields before its first `## ` heading:
 `Title:`, `Topic:` and `Goal:`. A `Title:` field opts the Project in to the
 parts of the book the loop generates. Without it (a Project older than the
-fields) the loop warns, runs, and leaves the book title alone.
+fields) the loop warns, runs, and leaves the book title and the Introduction
+alone.
+
+### Introduction
+
+In an opted-in Project with a `book/src/`, the loop writes
+`book/src/introduction.md` at Run start: the topic, the goal, and notes that
+link to the Tool, the Project's repo and its Brief. No session writes it, and
+hand edits are overwritten.
+
+Links come from each repo's `origin` remote, turned into a web address: SSH
+forms become https, a trailing `.git`, user names, passwords, tokens and
+query strings are removed. A remote that doesn't end up as a plain web
+address, such as a local path, counts as none, and the name appears without a
+link. The Brief link uses the current branch, in GitHub's form for github.com
+and the Gitea/Forgejo form for every other host (wrong for GitLab). It is left
+out on a detached HEAD or a branch name with unusual characters. An SSH host
+alias (`git@work:me/book`) can't be told from a real host and gives a dead
+link.
 
 ### Prompt lookup
 
@@ -265,8 +283,8 @@ the three is missing, empty or a `<placeholder>`.
 After the startup checks, the loop commits pending changes as
 `loop: human edits`, then journals `run started: agent-loop <version>`, copies
 the Brief's title into `book/book.toml` (escaped for TOML, other settings
-kept; no file is created if there is none) and commits that: one extra commit
-per Run, belonging to no session.
+kept; no file is created if there is none), writes the Introduction, and
+commits that: one extra commit per Run, belonging to no session.
 
 The version is `git describe --tags --always --dirty` on the Tool: the tag,
 or the commit hash without one, ending in `-dirty` when tracked files have
@@ -311,7 +329,8 @@ versions and goes on.
    to `logs/<timestamp>-<n>.reply` (so it is never committed). Without
    `REPLY.txt`, the summary is `(no REPLY.txt)` followed by the last 200
    characters of stdout.
-7. Restore protected files (`AGENTS.md`, `prompts/`, `book/src/<slug>/` of
+7. Restore protected files (`AGENTS.md`, `prompts/`, the Introduction in
+   opted-in Projects, `book/src/<slug>/` of
    Closed Chapters unless the task is a book build fix) if the session
    changed, deleted or created any, saving the session's diff to
    `logs/<timestamp>-<n>.protected.diff` first.
@@ -387,7 +406,7 @@ conflicts.
 | Failure | Handling |
 |---|---|
 | Agent crash or timeout | Task stays open. 3 consecutive failures on the same task → mark `[F]`. 5 consecutive failures overall → exit 1 (model server likely down). |
-| Session edits, deletes or creates files under `AGENTS.md`, `prompts/` or a Closed Chapter | Each changed file is restored from HEAD (or removed if new), the diff is saved in `logs/`, a warning goes to the journal, then the commit. |
+| Session edits, deletes or creates files under `AGENTS.md`, `prompts/`, the generated Introduction or a Closed Chapter | Each changed file is restored from HEAD (or removed if new), the diff is saved in `logs/`, a warning goes to the journal, then the commit. |
 | Session edits the tool repo through an absolute path | Not guarded: the tool lives outside the project. `git status` in the tool repo shows it. |
 | Other damage | Limited to one commit; the human runs `git revert`. |
 | Book doesn't build | `review` task appended (iteration step 9). |
@@ -443,6 +462,9 @@ text. Plain bash, one `check` helper, no framework. It covers:
   `Blocked:`, never over 72 characters; full task and summary in the body;
 - the Brief's title reaches `book/book.toml`, special characters included;
   bad fields are refused by name; no `Title:` field gives a warning only;
+- the Introduction follows the Brief, its links work for SSH and https
+  remotes and never carry credentials, and session edits to it are restored,
+  all only with a `Title:` field;
 - each Run is recorded with its Tool version, after pending human edits, and
   a notice is printed only when the version changed;
 - closing a Chapter is journaled, a failed close isn't, and loop events don't

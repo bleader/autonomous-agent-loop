@@ -47,7 +47,11 @@ if sed '/^## /,$d' AGENTS.md | grep '^Title:' > /dev/null; then
 fi
 # still needed for a Brief from the template before the fields
 grep -q '<topic in one sentence>' AGENTS.md && { echo "describe the topic in AGENTS.md first" >&2; exit 1; }
-[[ $titled ]] || echo "warning: no Title: field at the top of AGENTS.md, the book's title is left alone" >&2
+if [[ $titled ]]; then
+  PROTECTED+=(book/src/introduction.md)
+else
+  echo "warning: no Title: field at the top of AGENTS.md, the book's title and Introduction are left alone" >&2
+fi
 mkdir -p logs notes
 touch notes/INDEX.md
 
@@ -91,6 +95,58 @@ set_book_title() {
     book/book.toml > book/book.toml.tmp && mv book/book.toml.tmp book/book.toml
 }
 
+# repo_url DIR: web address of the repo's origin remote, without credentials;
+# nothing if there is none or it isn't one we can safely turn into a link
+repo_url() {
+  # without this check, git would answer for a repo the tool merely sits in
+  [[ -e $1/.git ]] || return 0
+  git -C "$1" remote get-url origin 2> /dev/null | sed -nE '
+    # a ? or # inside a password: what precedes it would pass for host and path
+    /[?#].*@/d
+    s|[?#].*||; s|/+$||; s|\.git$||
+    s|^(https?)://[^/]*@|\1://|
+    s|^(git\+)?ssh://([^/]*@)?([^/:]+)(:[0-9]*)?/|https://\3/|
+    s|^git://([^/:]+)(:[0-9]*)?/|https://\1/|
+    # GitHub over the https port
+    s|^https://ssh\.github\.com/|https://github.com/|
+    \|://|! s|^([^/]*@)?([^/:@]+):/*|https://\2/|
+    \|^https?://[A-Za-z0-9.-]+(:[0-9]+)?/[A-Za-z0-9._~/%+-]+$| p'
+}
+
+# link TEXT URL: a markdown link, or just the text without a URL
+link() { if [[ $2 ]]; then echo "[$1]($2)"; else echo "$1"; fi; }
+
+# write_introduction: generate the book's Introduction from the Brief
+write_introduction() {
+  [[ $titled && -d book/src ]] || return 0
+  local url name branch brief_url=
+  url=$(repo_url .)
+  name=${url:-$PWD}
+  name=${name##*/}
+  branch=$(git symbolic-ref -q --short HEAD)
+  if [[ $url && $branch =~ ^[A-Za-z0-9._/-]+$ ]]; then
+    # shortcut: every other host is taken for Gitea or Forgejo, wrong for GitLab
+    case $url in
+      https://github.com/*) brief_url=$url/blob/$branch/AGENTS.md ;;
+      *) brief_url=$url/src/branch/$branch/AGENTS.md ;;
+    esac
+  fi
+  cat > book/src/introduction.md << EOF
+# Introduction
+
+**Topic:** $(field Topic)
+
+**Goal:** $(field Goal)
+
+## Notes
+
+- This book is researched and written by $(link agent-loop "$(repo_url "$TOOL")"), an
+  autonomous agent loop.
+- Its source, research notes and history are in $(link "$name" "$url").
+- The questions, scope and style it follows are in $(link AGENTS.md "$brief_url").
+EOF
+}
+
 # start_run: record the run and its tool version, tell when the version changed
 start_run() {
   local version= last
@@ -101,6 +157,7 @@ start_run() {
   [[ $last && $last != "$version" ]] && echo "notice: agent-loop changed since the last run: $last -> $version"
   journal "run started: agent-loop $version"
   set_book_title
+  write_introduction
   commit loop "run started: agent-loop $version"
 }
 
@@ -190,7 +247,7 @@ build_prompt() {
   tail -n 20 JOURNAL.md
 }
 
-# restore_protected LOG: undo session edits to human-owned files, keeping a diff
+# restore_protected LOG: undo session edits to protected files, keeping a diff
 restore_protected() {
   local changed f s paths=("${PROTECTED[@]}")
   # closed chapters are frozen, except to fix the book build

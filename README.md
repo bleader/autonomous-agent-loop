@@ -32,16 +32,18 @@ $EDITOR AGENTS.md
 ```
 
 In `AGENTS.md`, fill in `Title:`, `Topic:` and `Goal:`, each on one line. The
-loop copies the title into `book/book.toml` at the start of every run. Then
-describe the scope, the questions to cover (each
-with what makes it answered), the audience
-and the style; maki loads it into every session. Each question to cover
-becomes a chapter. The loop refuses to start while one of the three fields is
+loop copies the title into `book/book.toml` at the start of every run, and
+writes the book's Introduction from the topic, the goal and links to this
+tool, your project and its `AGENTS.md`. Links come from each repo's `origin`
+remote, without credentials. Don't edit the Introduction, it is overwritten.
+Then describe the scope, the questions to cover (each with what makes it
+answered), the audience and the style; maki loads it into every session. Each
+question to cover becomes a chapter. The loop refuses to start while one of the three fields is
 missing or still a placeholder. `examples/agent-loop.md` is a filled-in
 `AGENTS.md`.
 
 A project from before these fields existed still runs, with a warning, and
-its book title is left alone until you add them.
+its book title and Introduction are left alone until you add them.
 
 ## Run
 
@@ -99,7 +101,7 @@ for p in ~/research/*/; do (cd "$p" && MODEL=<provider/model> ~/agent-loop/loop.
 | `BACKLOG.md` | loop | task queue: `- [ ] [type] @chapter description (refs: ...)` |
 | `JOURNAL.md` | loop | one line per session, plus run starts, closed chapters and other loop events |
 | `notes/` | loop | research notes, listed in `notes/INDEX.md` |
-| `book/src/` | loop | the book, one folder per chapter |
+| `book/src/` | loop | the book, one folder per chapter; `introduction.md` is generated |
 | `logs/` | loop | prompt and output of every session (not committed) |
 
 ## Tests

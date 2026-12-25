@@ -402,6 +402,65 @@ check "warned" "grep -q '^warning: .*Title:' logs/loop.out"
 check "ran" "grep -qxF -- '- [x] [write] a' BACKLOG.md"
 check "title unchanged" '[[ $(cat book/book.toml) == "title = \"Mine\"" ]]'
 
+echo "# the Introduction is generated from the Brief"
+intro=book/src/introduction.md
+setup
+brief "A title" && mkdir -p book/src && echo old > $intro
+git add -A && git commit -qm book
+MAX_SESSIONS=0 run
+check "topic and goal" "grep -qxF '**Topic:** a topic' $intro && grep -qxF '**Goal:** a goal' $intro && ! grep -q old $intro"
+check "in the run start commit" '[[ $(commits) == 3 && -z $(git status --porcelain) ]]'
+check "no remote: names without links" "grep -qF agent-loop $intro && grep -qF '${PWD##*/}' $intro && grep -qF AGENTS.md $intro && ! grep -qF '](' $intro"
+sed -i 's/^Goal: .*/Goal: another goal/' AGENTS.md
+MAX_SESSIONS=0 run
+check "changed goal picked up" "grep -qxF '**Goal:** another goal' $intro"
+
+echo "# links come from the origin remotes, without credentials"
+# remote URL WEB: with origin URL, the Project's link is WEB, or there is none
+remote() {
+  git remote remove origin 2> /dev/null
+  git remote add origin "$1"
+  MAX_SESSIONS=0 run
+  if [[ $2 ]]; then check "$1" "grep -qF '[${2##*/}]($2)' $intro"
+  else check "$1: no link" "! grep -qF '](' $intro"; fi
+  check "no credentials" "! grep -qiE 's3cret|git@' $intro"
+}
+branch=$(git symbolic-ref --short HEAD)
+remote git@github.com:me/book.git https://github.com/me/book
+check "GitHub Brief link" "grep -qF '(https://github.com/me/book/blob/$branch/AGENTS.md)' $intro"
+remote ssh://git@git.example.org:2222/me/book.git https://git.example.org/me/book
+check "Forgejo Brief link" "grep -qF '(https://git.example.org/me/book/src/branch/$branch/AGENTS.md)' $intro"
+remote https://github.com/me/book.git/ https://github.com/me/book
+remote https://me:s3cret@git.example.org:3000/me/book.git https://git.example.org:3000/me/book
+remote https://s3cret@github.com/me/book https://github.com/me/book
+remote https://me:s3cret@x@github.com/me/book.git https://github.com/me/book
+remote "https://github.com/me/book.git?token=s3cret" https://github.com/me/book
+remote https://me:12/s3cret@github.com/me/book.git ""
+remote 'https://me:12/s3cret?x@github.com/me/book.git' ""
+remote 'https://me:12/s3cret#x@github.com/me/book.git' ""
+remote 'ssh://me:12/s3cret#x@github.com/me/book.git' ""
+remote 'me:s3cret?x@github.com:me/book.git' ""
+remote /srv/s3cret/book.git ""
+remote ssh://git@ssh.github.com:443/me/book.git https://github.com/me/book
+git -C "$tagged" remote add origin git@github.com:me/tool.git
+tool=$tagged MAX_SESSIONS=0 run
+check "Tool link" "grep -qF '[agent-loop](https://github.com/me/tool)' $intro"
+
+echo "# session edits to the Introduction are restored"
+setup "- [ ] [write] touch introduction"
+brief "A title" && mkdir -p book/src
+git add -A && git commit -qm brief
+MAX_SESSIONS=1 run
+check "restored" "grep -qxF '**Topic:** a topic' $intro && ! grep -q hacked $intro"
+check "diff kept" "grep -q hacked logs/*.protected.diff"
+check "journaled" "grep -q 'protected files' JOURNAL.md"
+
+echo "# without a title field the Introduction is neither generated nor protected"
+setup "- [ ] [write] touch introduction"
+mkdir -p book/src && echo mine > $intro && git add -A && git commit -qm book
+MAX_SESSIONS=1 run
+check "session edit kept, nothing else" '[[ $(paste -sd " " $intro) == "mine hacked" ]]'
+
 echo "# init creates a project the loop accepts once AGENTS.md is filled in"
 cd "$(mktemp -d)" || exit 1
 "$root/loop.sh" init p > /dev/null
