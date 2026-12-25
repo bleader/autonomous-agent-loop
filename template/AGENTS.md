@@ -1,5 +1,8 @@
 # Project goal
 
+<!-- How to fill this in: docs/writing-a-brief.md in the agent-loop tool.
+Delete this comment when done, every session loads this file. -->
+
 Title: <title of the book>
 Topic: <topic in one sentence>
 Goal: <what the book should let its readers do or decide, in one or two sentences>
@@ -20,7 +23,7 @@ missing or unclear, and who needs the answer.>
 ## What is already known
 
 <Optional, delete this section if empty. At most 20 lines: facts with their
-source, and decisions already made, so that no session researches them again.>
+source, and decisions already made, as a starting point for the research.>
 
 ## Questions to cover
 

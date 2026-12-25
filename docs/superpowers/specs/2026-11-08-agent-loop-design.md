@@ -59,6 +59,8 @@ template/          # copied into each new project by `init`
   book/book.toml book/src/SUMMARY.md book/src/introduction.md
   book/src/conclusions.md
   .gitignore       # logs/, STOP, book/book/
+docs/
+  writing-a-brief.md  # guide to the Brief, for people and agents
 examples/
   agent-loop.md    # filled-in Brief for the first Topic
 tests/

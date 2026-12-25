@@ -635,7 +635,8 @@ check "no page" '[[ $(findings) == 0 ]] && grep -q "project finished" JOURNAL.md
 
 echo "# init creates a project the loop accepts once AGENTS.md is filled in"
 cd "$(mktemp -d)" || exit 1
-"$root/loop.sh" init p > /dev/null
+"$root/loop.sh" init p > init.out
+check "init points to the guide" 'grep -qF "$root/docs/writing-a-brief.md" init.out && [[ -f $root/docs/writing-a-brief.md ]]'
 check "project created" '[[ -f p/AGENTS.md && -f p/BACKLOG.md && -f p/CHAPTERS.md && -f p/book/book.toml && $(git -C p rev-list --count HEAD) == 1 ]]'
 check "chapters format explained" "grep -qF -- '- [marker] slug: question' p/CHAPTERS.md"
 check "Conclusions after the Introduction" "grep -A 1 Introduction p/book/src/SUMMARY.md | grep -qxF '[Conclusions](conclusions.md)' && grep -qxF '$marker' p/$concl"
@@ -647,6 +648,9 @@ git -C p checkout -q AGENTS.md
 sed -i 's/^Title: .*/Title: My book/; s/^Topic: .*/Topic: my topic/; s/^Goal: .*/Goal: my goal/' p/AGENTS.md
 check "filled-in project accepted" '(cd p && MODEL=x MAX_SESSIONS=0 "$root/loop.sh")'
 check "book has its title" "grep -qxF 'title = \"My book\"' p/book/book.toml"
+# the guide repeats the parts of the template a Brief keeps
+kept() { grep -E '^- (Readers|Kind of book):' "$1" | cut -d: -f1; sed -n '/^- Each section opens/,/evidence rules/p; /^An mdbook in/p' "$1"; }
+check "guide and template agree" '[[ $(kept "$root/template/AGENTS.md") && $(kept "$root/template/AGENTS.md" | sort) == "$(kept "$root/docs/writing-a-brief.md" | sort)" ]]'
 cp "$root/examples/agent-loop.md" p/AGENTS.md
 check "example Brief accepted without a warning" '[[ -z $(cd p && MODEL=x MAX_SESSIONS=0 "$root/loop.sh" 2>&1) ]]'
 rm p/CHAPTERS.md

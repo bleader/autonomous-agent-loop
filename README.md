@@ -39,9 +39,12 @@ remote, without credentials. The page ends with a history of the runs: date,
 tool version, sessions and chapters closed. Don't edit it, it is overwritten.
 Then describe the scope, the questions to cover (each with what makes it
 answered), the audience and the style; maki loads it into every session. Each
-question to cover becomes a chapter. The loop refuses to start while one of the three fields is
-missing or still a placeholder. `examples/agent-loop.md` is a filled-in
-`AGENTS.md`.
+question to cover becomes a chapter. With a `Title:` line, the loop refuses to
+start while one of the three fields is missing or still a placeholder.
+
+`docs/writing-a-brief.md` explains each part, with examples and a checklist.
+You can also give it to an agent, with a discussion of your topic, to get a
+first draft. `examples/agent-loop.md` is a filled-in `AGENTS.md`.
 
 The book also has a Conclusions page: each chapter adds a short version of its
 answer when it closes, and once no work is left a last session adds what cuts

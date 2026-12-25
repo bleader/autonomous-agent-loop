@@ -12,6 +12,7 @@ if [[ ${1:-} == init ]]; then
   mkdir -p "$dir" && cp -r "$TOOL/template/." "$dir" && cd "$dir" \
     && git init -q && git add -A && git commit -qm "loop: init from agent-loop" || exit 1
   echo "created $dir: describe the topic in AGENTS.md, then run loop.sh from there"
+  echo "guide: $TOOL/docs/writing-a-brief.md"
   exit 0
 fi
 
