@@ -34,7 +34,7 @@ One invocation of the loop in a Project: Sessions one after another until it sto
 _Avoid_: session (for the whole loop)
 
 **Task**:
-One small unit of work for one Session, with a type (plan, research, write, review). Every Task but a plan or a book build fix belongs to exactly one Chapter.
+One small unit of work for one Session, with a type (plan, research, write, review). Every Task but a plan, a book build fix or the cross-cutting findings belongs to exactly one Chapter.
 _Avoid_: job, ticket
 
 **Done**:

@@ -29,6 +29,7 @@ CONCLUSIONS=book/src/conclusions.md
 # the loop owns the Conclusions page only if it has this line
 CONCLUSIONS_MARKER='<!-- agent-loop: conclusions -->'
 OPEN='^- \[ \] \['
+FINDINGS_TASK='- [ ] [write] write the cross-cutting findings'
 
 for f in AGENTS.md BACKLOG.md CHAPTERS.md INBOX.md JOURNAL.md; do
   [[ -e $f ]] || { echo "missing $f: run loop.sh from a project created with loop.sh init" >&2; exit 1; }
@@ -258,6 +259,14 @@ mark() {
     BACKLOG.md > BACKLOG.md.tmp && mv BACKLOG.md.tmp BACKLOG.md
 }
 
+# findings_due: whether a chapter closed since the cross-cutting findings were written
+findings_due() {
+  owns_conclusions && awk '
+    /^[0-9-]+ [0-9:]+ chapter closed: @/ { due = 1 }
+    /^[0-9-]+ [0-9:]+ conclusions updated$/ { due = 0 }
+    END { exit !due }' JOURNAL.md
+}
+
 # pick_task: print the next task line, or nothing when the project is Finished
 pick_task() {
   local open slugs t s
@@ -280,7 +289,8 @@ pick_task() {
     echo "- [ ] [plan] open chapter @$s: $(question "$s")"; return
   fi
   s=$(chapters '[>~]' | head -n 1)
-  [[ $s ]] && chapter_tasks "$s" | head -n 1
+  [[ $s ]] && { chapter_tasks "$s" | head -n 1; return; }
+  [[ ! $findings_blocked ]] && findings_due && echo "$FINDINGS_TASK"
 }
 
 # build_prompt: AGENTS.md is left out because maki loads it on its own
@@ -353,6 +363,8 @@ commit_human_edits
 start_run
 
 n=0 fails=0 task_fails=0 last_failed=
+# set once the findings were blocked: they aren't in the backlog, so they'd be picked forever
+findings_blocked=
 while (( n++ < MAX_SESSIONS )); do
   [[ -e STOP ]] && { echo "STOP file found, exiting"; break; }
   commit_human_edits
@@ -377,6 +389,9 @@ while (( n++ < MAX_SESSIONS )); do
   else prefix=loop; fi
   # a stray task can name a chapter that doesn't exist
   [[ $prefix == "$closing" ]] || closing=
+  # the same line in the backlog is an ordinary task, whoever added it
+  findings=
+  [[ $task == "$FINDINGS_TASK" ]] && ! grep -qxF -- "$task" BACKLOG.md && findings=1
   desc=$(sed -E 's/^\[[^]]*\] *//; s/^@[a-z0-9-]+( |$)//; s/^open chapter @[a-z0-9-]+:/open chapter:/; s/ *\(refs:[^)]*\)?//' <<< "$msg")
   desc=${desc:-$msg}
   status "tasks: $(grep -c '^- \[x\]' BACKLOG.md) done, $(grep -c "$OPEN" BACKLOG.md) open, $(grep -c '^- \[!\]' BACKLOG.md) blocked | chapters: $(chapters x | wc -l) closed, $(chapters '[>~]' | wc -l) open, $(chapters ' ' | wc -l) proposed | next: $msg"
@@ -412,7 +427,7 @@ while (( n++ < MAX_SESSIONS )); do
   restore_protected "$log"
 
   if (( rc != 0 )); then
-    outcome=": Failed"
+    outcome=": Failed" findings=
     fails=$((fails + 1))
     [[ $task == "$last_failed" ]] && task_fails=$((task_fails + 1)) || task_fails=1
     last_failed=$task
@@ -423,17 +438,20 @@ while (( n++ < MAX_SESSIONS )); do
     if grep -q '^BLOCKED' <<< "$summary"; then
       mark "$task" '!'
       outcome=": Blocked"
+      [[ $findings ]] && findings_blocked=1
+      findings=
     else
       mark "$task" x
     fi
     # the chapter opens whatever the reply: one that found nothing still closes
     [[ $opening ]] && set_chapter "$opening" '>'
-    [[ $closing ]] && set_chapter "$closing" x
+    [[ $closing ]] && set_chapter "$closing" x && findings_blocked=
   fi
   [[ $type == write || $type == plan ]] && check_book
 
   journal "$msg — ${summary//$'\n'/ }"
   [[ $closing ]] && (( rc == 0 )) && journal "chapter closed: @$closing"
+  [[ $findings ]] && journal "conclusions updated"
   write_introduction
   commit "$prefix$outcome" "${title:-$desc}" "$task"$'\n\n'"$summary"
   took=$((SECONDS - start))

@@ -36,3 +36,18 @@ replace that entry; else add yours, in the order of book/src/SUMMARY.md:
 Take the answer from index.md: no new research, and keep each judgment's
 confidence word. Don't put the link in the heading. Leave the rest of the
 page as it is, the `<!-- agent-loop: conclusions -->` line included.
+
+## Cross-cutting findings
+
+If the task says `write the cross-cutting findings`, every chapter is closed.
+Read the book/src/<slug>/index.md of each closed chapter (`[x]` in
+CHAPTERS.md), then write or replace one part of book/src/conclusions.md,
+`## Across chapters`, placed before the first chapter's entry:
+
+- at most 7 findings, one bullet of 1 to 3 sentences each;
+- each needs at least two chapters: a pattern, a tension, or a consequence
+  none of them states alone. Link those chapters;
+- keep the weakest confidence word among the answers a finding rests on.
+
+If nothing cuts across the chapters, say so there in one sentence. No
+research, no new task or chapter, and change no other part and no other file.

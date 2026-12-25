@@ -15,6 +15,11 @@ case $task in
   *"block me"*) echo "BLOCKED: no sources" ;;
   *crash*) echo "boom" >&2; exit 1 ;;
   *"ask to stop"*) touch STOP; echo "stopping" ;;
+  *"cross-cutting findings"*)
+    [[ -e logs/crash ]] && exit 1
+    [[ -e logs/new-chapter ]] && rm logs/new-chapter && echo "- [>] b: qb" >> CHAPTERS.md
+    [[ -e logs/blocked ]] && echo "BLOCKED: no idea"
+    echo "findings written" ;;
   *"touch conclusions"*) echo hacked >> book/src/conclusions.md; echo "edited" ;;
   *"rewrite conclusions"*) echo rewritten > book/src/conclusions.md; echo "edited" ;;
   *"delete conclusions"*) rm book/src/conclusions.md; echo "edited" ;;

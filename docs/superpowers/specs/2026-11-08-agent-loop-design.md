@@ -137,6 +137,16 @@ restored. The human must therefore remove the line while the loop is stopped. In
 Project, a page without the line is the human's: session edits to it are
 restored and closing sessions aren't asked for an entry.
 
+The cross-cutting findings, the page's `## Across chapters` part, come from one
+session of their own, `[write] write the cross-cutting findings`. The loop runs
+it when nothing else is left to pick, it owns the page, and a `chapter closed`
+line comes after the last `conclusions updated` line in `JOURNAL.md`. So a
+restarted Finished Project doesn't repeat it, and another Closed Chapter
+brings it back. The session reads the Chapters' opening pages and does no
+research. On success the loop journals `conclusions updated`. A failed session
+is retried until the 5-failure exit; a blocked one is not tried again until
+another Chapter closes or the next Run.
+
 The template ships the page, right after the Introduction in `SUMMARY.md`. In
 an opted-in Project without it, the loop creates both at Run start, unless
 `SUMMARY.md` already has a top-level entry called Conclusions at another path.
@@ -218,7 +228,8 @@ without `(human)` triggers a prune plan that merges duplicates and drops the
 weakest. Human entries are neither counted nor dropped.
 
 The Project is **Finished** when nothing is left to pick (see task
-selection): no task outside a Chapter, no Open Chapter, nothing Proposed.
+selection): no task outside a Chapter, no Open Chapter, nothing Proposed, no
+cross-cutting findings due.
 The loop stops; the human restarts it by adding to INBOX or `CHAPTERS.md`.
 
 ## Context budget
@@ -346,7 +357,9 @@ versions and goes on.
       one → `[plan] open chapter @slug: <question>` for the first.
    7. The first open task of the first Open or Wrapping-up Chapter (file
       order is priority order).
-   8. Nothing → the Project is Finished: journal `project finished`,
+   8. The cross-cutting findings are due (see Conclusions) →
+      `[write] write the cross-cutting findings`.
+   9. Nothing → the Project is Finished: journal `project finished`,
       commit, exit 0.
 4. Read the type from the second `[...]` of the task line. If no prompt
    exists for it (project or tool), mark the task `[F]`, add a journal line,
@@ -375,7 +388,9 @@ versions and goes on.
    is installed, run `mdbook build book`. On failure, append
    `- [ ] [review] fix book build: <first error line>` to the backlog.
 10. Append `YYYY-MM-DD HH:MM <task> — <summary>` to `JOURNAL.md`, then
-    `YYYY-MM-DD HH:MM chapter closed: @slug` if the session closed a Chapter.
+    `YYYY-MM-DD HH:MM chapter closed: @slug` if the session closed a Chapter, or
+    `YYYY-MM-DD HH:MM conclusions updated` if it wrote the cross-cutting
+    findings.
 11. Write the Introduction again, then commit everything (see Commits). Every
     session makes exactly one commit.
 
@@ -500,6 +515,9 @@ text. Plain bash, one `check` helper, no framework. It covers:
 - the Conclusions page is created once, at the right place; only closing
   sessions are asked for an entry; its marker survives sessions; a page
   without the marker is restored; no title, no page;
+- the cross-cutting findings run once before Finished, not again on restart,
+  again after another close, and never without the loop's page; failed or
+  blocked, they are tried again;
 - the run history has the right counts, leaves out Runs with no session and
   is current in the last commit on Finished, `STOP`, `MAX_SESSIONS` and
   repeated failures;

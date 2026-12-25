@@ -560,7 +560,7 @@ setup_book "- [ ] [write] @a section"
 MAX_SESSIONS=5 run
 check "not asked in other sessions" "! grep -q '^## Conclusions page' logs/*-1.prompt"
 check "asked when closing" "grep -A 1 '^## Conclusions page' logs/*-2.prompt | grep -qxF $concl"
-check "2 sessions" '[[ $(wc -l < logs/fake-args.log) == 2 ]]'
+check "section, close, cross-cutting findings: no other session" '[[ $(wc -l < logs/fake-args.log) == 3 ]]'
 
 echo "# the loop's page keeps its marker"
 setup_book "- [ ] [write] @a touch conclusions" "- [ ] [write] @a rewrite conclusions" "- [ ] [write] @a delete conclusions"
@@ -579,6 +579,59 @@ MAX_SESSIONS=2 run
 check "restored" '[[ $(cat $concl) == mine ]]'
 check "diff kept, journaled" "grep -q hacked logs/*.protected.diff && grep -q 'protected files' JOURNAL.md"
 check "closing isn't asked for an entry" "grep -q 'close chapter' logs/*-2.prompt && ! grep -q '^## Conclusions page' logs/*-2.prompt"
+
+echo "# cross-cutting findings: one session once no work is left, then Finished"
+# findings: number of cross-cutting sessions journaled so far
+findings() { grep -c '\[write\] write the cross-cutting findings' JOURNAL.md; }
+# reopen: have chapter a closed once more
+reopen() { sed -i 's/^- \[x\] a:/- [>] a:/' CHAPTERS.md; }
+setup_book
+MAX_SESSIONS=9 run
+check "after the close, then Finished" '[[ $(tail -n 5 JOURNAL.md | cut -c18- | cut -d" " -f1-3 | paste -sd "|") == "[write] @a close|chapter closed: @a|[write] write the|conclusions updated|project finished" ]]'
+check "loop prefix" "git log -1 --format=%s HEAD~1 | grep -q '^loop: write the cross-cutting findings$'"
+MAX_SESSIONS=9 run
+check "not again on restart" '[[ $(findings) == 1 ]] && tail -n 1 JOURNAL.md | grep -q "project finished"'
+reopen
+MAX_SESSIONS=9 run
+check "again after another close" '[[ $(findings) == 2 ]]'
+
+echo "# cross-cutting findings that fail or are blocked are tried again"
+setup_book
+touch logs/crash
+MAX_SESSIONS=2 run
+check "not journaled as updated after a failure" '[[ $(findings) == 1 ]] && ! grep -q "conclusions updated" JOURNAL.md'
+rm logs/crash && touch logs/blocked
+MAX_SESSIONS=9 run
+check "blocked: once per run, not updated" '[[ $(findings) == 2 ]] && ! grep -q "conclusions updated" JOURNAL.md && tail -n 1 JOURNAL.md | grep -q "project finished"'
+rm logs/blocked
+MAX_SESSIONS=9 run
+check "retried at the next run" '[[ $(findings) == 3 ]] && grep -q "conclusions updated$" JOURNAL.md'
+
+setup_book
+touch logs/blocked logs/new-chapter
+MAX_SESSIONS=9 run
+check "blocked: tried again in the same run once another chapter closes" '[[ $(findings) == 2 ]] && grep -q "chapter closed: @b" JOURNAL.md'
+
+echo "# a copy of the cross-cutting task in the backlog is an ordinary task"
+setup_book "- [ ] [write] write the cross-cutting findings"
+MAX_SESSIONS=1 run
+check "not journaled as updated" '[[ $(findings) == 1 ]] && ! grep -q "conclusions updated" JOURNAL.md'
+MAX_SESSIONS=9 run
+check "the loop's own still runs" '[[ $(findings) == 2 ]] && grep -q "conclusions updated$" JOURNAL.md'
+
+echo "# no cross-cutting findings while work is left, or without the loop's page"
+setup_book
+echo "- [ ] b: qb" >> CHAPTERS.md
+MAX_SESSIONS=3 run
+check "chapter b first" '[[ $(findings) == 0 ]] && grep -q "open chapter @b" JOURNAL.md'
+setup_book
+echo mine > $concl
+MAX_SESSIONS=9 run
+check "page without the marker" '[[ $(findings) == 0 ]] && grep -q "project finished" JOURNAL.md'
+setup_book
+rm book/src/SUMMARY.md
+MAX_SESSIONS=9 run
+check "no page" '[[ $(findings) == 0 ]] && grep -q "project finished" JOURNAL.md'
 
 echo "# init creates a project the loop accepts once AGENTS.md is filled in"
 cd "$(mktemp -d)" || exit 1
