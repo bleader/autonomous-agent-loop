@@ -68,7 +68,7 @@ tests/
 Project repo (one per Topic):
 
 ```
-AGENTS.md          # the Brief: Topic, questions, audience, style
+AGENTS.md          # the Brief: title, Topic, goal, questions, audience, style
 INBOX.md           # human → loop steering; emptied by plan sessions
 CHAPTERS.md        # chapter list and states
 BACKLOG.md         # typed task queue
@@ -88,6 +88,13 @@ Ownership in a project:
   Chapters), `JOURNAL.md`, `notes/`, `book/src/`.
 - `loop.sh` restores `AGENTS.md`, `prompts/` and the files of Closed
   Chapters if a session modifies them.
+
+### Brief fields
+
+The Brief has three single-line fields before its first `## ` heading:
+`Title:`, `Topic:` and `Goal:`. A `Title:` field opts the Project in to the
+parts of the book the loop generates. Without it (a Project older than the
+fields) the loop warns, runs, and leaves the book title alone.
 
 ### Prompt lookup
 
@@ -250,13 +257,16 @@ Environment variables:
 Exit 1 with a message if `AGENTS.md`, `BACKLOG.md`, `CHAPTERS.md`,
 `INBOX.md` or `JOURNAL.md` is missing (not a project directory), or if
 `AGENTS.md` still contains the template's `<topic in one sentence>`
-placeholder.
+placeholder. With a `Title:` field, also exit 1, naming the fields, if any of
+the three is missing, empty or a `<placeholder>`.
 
 ### Run start
 
 After the startup checks, the loop commits pending changes as
-`loop: human edits`, then journals `run started: agent-loop <version>` and
-commits that: one extra commit per Run, belonging to no session.
+`loop: human edits`, then journals `run started: agent-loop <version>`, copies
+the Brief's title into `book/book.toml` (escaped for TOML, other settings
+kept; no file is created if there is none) and commits that: one extra commit
+per Run, belonging to no session.
 
 The version is `git describe --tags --always --dirty` on the Tool: the tag,
 or the commit hash without one, ending in `-dirty` when tracked files have
@@ -357,7 +367,7 @@ after 5 consecutive agent failures or when a startup check fails.
 ```
 git clone <tool repo> ~/agent-loop                # once per machine
 ~/agent-loop/loop.sh init ~/research/topic-a      # new project
-cd ~/research/topic-a && $EDITOR AGENTS.md book/book.toml
+cd ~/research/topic-a && $EDITOR AGENTS.md
 MODEL=ollama/qwen3 ~/agent-loop/loop.sh           # run, inside tmux
 tail -f JOURNAL.md                                # follow
 git log --oneline                                 # review per-session changes
@@ -431,6 +441,8 @@ text. Plain bash, one `check` helper, no framework. It covers:
   duration and summary, and never exceed 120 characters;
 - commit subjects: prefix, title from the reply or the task, `Failed:` and
   `Blocked:`, never over 72 characters; full task and summary in the body;
+- the Brief's title reaches `book/book.toml`, special characters included;
+  bad fields are refused by name; no `Title:` field gives a warning only;
 - each Run is recorded with its Tool version, after pending human edits, and
   a notice is printed only when the version changed;
 - closing a Chapter is journaled, a failed close isn't, and loop events don't

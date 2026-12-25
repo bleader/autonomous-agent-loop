@@ -1,7 +1,10 @@
 # Project goal
 
-Research and write a book: **how to run an autonomous, continuous agent loop
-with small models and short sessions.**
+Title: Agent Loops with Small Models
+Topic: how to run an autonomous, continuous agent loop with small models and short sessions
+Goal: Let developers understand why such a loop works, and run one that works well on their own hardware.
+
+Research and write a book on this topic.
 
 Today most agent loops assume a large hosted model and one long session that
 keeps everything in context. Small local models can't do that: their context

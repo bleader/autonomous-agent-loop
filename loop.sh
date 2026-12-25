@@ -30,7 +30,24 @@ OPEN='^- \[ \] \['
 for f in AGENTS.md BACKLOG.md CHAPTERS.md INBOX.md JOURNAL.md; do
   [[ -e $f ]] || { echo "missing $f: run loop.sh from a project created with loop.sh init" >&2; exit 1; }
 done
+
+# field NAME: value of a field at the top of the Brief, before its first ## heading
+field() { sed -nE "/^## /q; s/^$1:[[:space:]]*(.*[^[:space:]])?[[:space:]]*$/\1/p" AGENTS.md | head -n 1; }
+
+# a title field opts the project in to the generated parts of the book
+titled=
+# not grep -q: it stops reading early, which pipefail would report as a failure
+if sed '/^## /,$d' AGENTS.md | grep '^Title:' > /dev/null; then
+  titled=1 bad=
+  for f in Title Topic Goal; do
+    v=$(field "$f")
+    [[ -z $v || $v =~ ^\<[^\<\>]*\>$ ]] && bad+=" $f:"
+  done
+  [[ $bad ]] && { echo "fill in these fields at the top of AGENTS.md:$bad" >&2; exit 1; }
+fi
+# still needed for a Brief from the template before the fields
 grep -q '<topic in one sentence>' AGENTS.md && { echo "describe the topic in AGENTS.md first" >&2; exit 1; }
+[[ $titled ]] || echo "warning: no Title: field at the top of AGENTS.md, the book's title is left alone" >&2
 mkdir -p logs notes
 touch notes/INDEX.md
 
@@ -56,6 +73,24 @@ commit() { git add -A && git commit -qm "$(subject "$1" "$2")" ${3:+-m "$3"}; }
 
 commit_human_edits() { git add -A && { git diff --cached --quiet || commit loop "human edits"; }; }
 
+# set_book_title: copy the Brief's title, if it has one, to the book configuration
+# shortcut: only knows a one-line title under a [book] header, use a TOML parser
+# if projects write book.title, "title" or a multi-line title
+set_book_title() {
+  [[ $titled && -f book/book.toml ]] || return 0
+  local t
+  t=$(field Title)
+  t=${t//\\/\\\\}
+  t=${t//\"/\\\"}
+  T="title = \"$t\"" awk '
+    /^[[:space:]]*\[/ { book = /^[[:space:]]*\[[[:space:]]*book[[:space:]]*\]/ }
+    book && /^[[:space:]]*title[[:space:]]*=/ { next }
+    { print }
+    book && !done { print ENVIRON["T"]; done = 1 }
+    END { if (!done) print "[book]\n" ENVIRON["T"] }' \
+    book/book.toml > book/book.toml.tmp && mv book/book.toml.tmp book/book.toml
+}
+
 # start_run: record the run and its tool version, tell when the version changed
 start_run() {
   local version= last
@@ -65,6 +100,7 @@ start_run() {
   last=$(sed -nE 's/^[0-9-]+ [0-9:]+ run started: agent-loop (.*)/\1/p' JOURNAL.md | tail -n 1)
   [[ $last && $last != "$version" ]] && echo "notice: agent-loop changed since the last run: $last -> $version"
   journal "run started: agent-loop $version"
+  set_book_title
   commit loop "run started: agent-loop $version"
 }
 

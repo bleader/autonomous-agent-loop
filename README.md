@@ -28,15 +28,20 @@ there updates the loop and the default prompts for every project.
 ```
 ~/agent-loop/loop.sh init ~/research/my-topic
 cd ~/research/my-topic
-$EDITOR AGENTS.md book/book.toml
+$EDITOR AGENTS.md
 ```
 
-In `AGENTS.md`, describe the topic, its scope, the questions to cover (each
+In `AGENTS.md`, fill in `Title:`, `Topic:` and `Goal:`, each on one line. The
+loop copies the title into `book/book.toml` at the start of every run. Then
+describe the scope, the questions to cover (each
 with what makes it answered), the audience
 and the style; maki loads it into every session. Each question to cover
-becomes a chapter. The loop refuses to start
-while the template text is still there. Set the book title in
-`book/book.toml`. `examples/agent-loop.md` is a filled-in `AGENTS.md`.
+becomes a chapter. The loop refuses to start while one of the three fields is
+missing or still a placeholder. `examples/agent-loop.md` is a filled-in
+`AGENTS.md`.
+
+A project from before these fields existed still runs, with a warning, and
+its book title is left alone until you add them.
 
 ## Run
 
@@ -87,7 +92,7 @@ for p in ~/research/*/; do (cd "$p" && MODEL=<provider/model> ~/agent-loop/loop.
 
 | Path | Owner | Role |
 |---|---|---|
-| `AGENTS.md` | you | goal, questions, audience, style |
+| `AGENTS.md` | you | title, topic, goal, questions, audience, style |
 | `INBOX.md` | you | requests for the loop |
 | `CHAPTERS.md` | loop, you can edit | chapters: `- [ ] slug: question`, proposed `[ ]`, open `[>]`, wrapping up `[~]`, closed `[x]` |
 | `prompts/<type>.md` | you, optional | replaces the tool's prompt of that type, or adds a new task type |

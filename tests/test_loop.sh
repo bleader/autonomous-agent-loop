@@ -343,6 +343,65 @@ tool=$tagged MAX_SESSIONS=1 run
 check "uncommitted tool changes" "grep -q 'agent-loop v1.0-dirty$' JOURNAL.md"
 check "the run goes on after a notice" "grep -q 'agent-loop changed' logs/loop.out && grep -qxF -- '- [x] [write] a' BACKLOG.md"
 
+# brief TITLE: a Brief with all its fields
+brief() { printf '# Goal\n\nTitle: %s\nTopic: a topic\nGoal: a goal\n\n## Scope\n' "$1" > AGENTS.md; }
+
+echo "# the title is copied from the Brief to the book, other settings are kept"
+setup
+brief 'A "quoted" & C:\new / b\1 | é'
+mkdir book && printf '%s\n' '[book]' 'language = "en"' 'title = "Research"' '[output.html]' 'title = "kept"' > book/book.toml
+git add -A && git commit -qm book
+MAX_SESSIONS=0 run
+expected=$(printf '%s\n' '[book]' 'title = "A \"quoted\" & C:\\new / b\\1 | é"' 'language = "en"' '[output.html]' 'title = "kept"')
+check "exact title, settings kept" '[[ $(cat book/book.toml) == "$expected" ]]'
+check "in the run start commit" '[[ $(commits) == 3 && $(git show --format= --name-only | paste -sd " ") == "JOURNAL.md book/book.toml" ]]'
+check "no warning" "! grep -q warning logs/loop.out"
+brief "Second title"
+MAX_SESSIONS=0 run
+check "changed title picked up" "grep -qxF 'title = \"Second title\"' book/book.toml && ! grep -q quoted book/book.toml"
+
+echo "# a book configuration without a title gains one"
+setup
+brief "New" && mkdir book && printf '[output.html]\n' > book/book.toml
+MAX_SESSIONS=0 run
+check "title added" '[[ $(paste -sd " " book/book.toml) == "[output.html] [book] title = \"New\"" ]]'
+
+echo "# spaces in the [ book ] header are fine"
+setup
+brief "New" && mkdir book && printf '[ book ]\ntitle = "Old"\n' > book/book.toml
+MAX_SESSIONS=0 run
+check "title replaced" '[[ $(paste -sd " " book/book.toml) == "[ book ] title = \"New\"" ]]'
+
+echo "# a project without a book configuration still runs"
+setup "- [ ] [write] a"
+brief "No book"
+MAX_SESSIONS=1 run
+check "ran, none created" "grep -qxF -- '- [x] [write] a' BACKLOG.md && [[ ! -e book ]]"
+
+echo "# with a title field, a bad field is refused by name"
+setup "- [ ] [write] a"
+for f in Title Topic Goal; do
+  for v in "" "   " "<placeholder>"; do
+    brief "A title" && sed -i "s/^$f: .*/$f: $v/" AGENTS.md
+    run
+    check "$f: '$v'" '[[ $status == 1 ]] && grep -q "$f:" logs/loop.out && [[ $(commits) == 1 ]]'
+  done
+done
+for f in Topic Goal; do
+  brief "A title" && sed -i "/^$f:/d" AGENTS.md
+  run
+  check "$f missing" '[[ $status == 1 ]] && grep -q "$f:" logs/loop.out && [[ $(commits) == 1 ]]'
+done
+
+echo "# a Brief without a title field: a warning, and the book title is left alone"
+setup "- [ ] [write] a"
+printf 'goal\n\n## Section\nTitle: not a field\n' > AGENTS.md
+mkdir book && echo 'title = "Mine"' > book/book.toml
+MAX_SESSIONS=1 run
+check "warned" "grep -q '^warning: .*Title:' logs/loop.out"
+check "ran" "grep -qxF -- '- [x] [write] a' BACKLOG.md"
+check "title unchanged" '[[ $(cat book/book.toml) == "title = \"Mine\"" ]]'
+
 echo "# init creates a project the loop accepts once AGENTS.md is filled in"
 cd "$(mktemp -d)" || exit 1
 "$root/loop.sh" init p > /dev/null
@@ -351,8 +410,13 @@ check "chapters format explained" "grep -qF -- '- [marker] slug: question' p/CHA
 check "init commit has the loop prefix" '[[ $(git -C p log -1 --format=%s) == "loop: init from agent-loop" ]]'
 check "init refuses a non-empty dir" '! "$root/loop.sh" init p 2> /dev/null'
 check "template AGENTS.md is refused" '! (cd p && MODEL=x MAX_SESSIONS=0 "$root/loop.sh" 2> /dev/null)'
-echo "real goal" > p/AGENTS.md
+check "old template AGENTS.md is refused" '! (cd p && echo "**<topic in one sentence>.**" > AGENTS.md && MODEL=x MAX_SESSIONS=0 "$root/loop.sh" 2> /dev/null)'
+git -C p checkout -q AGENTS.md
+sed -i 's/^Title: .*/Title: My book/; s/^Topic: .*/Topic: my topic/; s/^Goal: .*/Goal: my goal/' p/AGENTS.md
 check "filled-in project accepted" '(cd p && MODEL=x MAX_SESSIONS=0 "$root/loop.sh")'
+check "book has its title" "grep -qxF 'title = \"My book\"' p/book/book.toml"
+cp "$root/examples/agent-loop.md" p/AGENTS.md
+check "example Brief accepted without a warning" '[[ -z $(cd p && MODEL=x MAX_SESSIONS=0 "$root/loop.sh" 2>&1) ]]'
 rm p/CHAPTERS.md
 check "missing CHAPTERS.md is refused" '! (cd p && MODEL=x MAX_SESSIONS=0 "$root/loop.sh" 2> /dev/null)'
 

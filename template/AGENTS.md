@@ -1,6 +1,10 @@
 # Project goal
 
-Research and write a book: **<topic in one sentence>.**
+Title: <title of the book>
+Topic: <topic in one sentence>
+Goal: <what the book should let its readers do or decide, in one or two sentences>
+
+Research and write a book on this topic. Keep each field above on one line.
 
 <Context, in a few lines: how this is done or understood today, what is
 missing or unclear, and who needs the answer.>
@@ -12,6 +16,11 @@ missing or unclear, and who needs the answer.>
 - Out of scope: <neighbouring topics not to research, even if interesting>.
 - Sources: <kinds accepted, e.g. official docs, papers, source code; date
   range; languages>.
+
+## What is already known
+
+<Optional, delete this section if empty. At most 20 lines: facts with their
+source, and decisions already made, so that no session researches them again.>
 
 ## Questions to cover
 
