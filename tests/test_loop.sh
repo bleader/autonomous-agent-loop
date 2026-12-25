@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Tests loop.sh against tests/fake-agent.sh in throwaway git repos.
-set -uo pipefail
+# no pipefail: grep -q stops reading early, which would fail `git log | grep -q`
+set -u
 root=$(cd "$(dirname "$0")/.." && pwd)
 failed=0
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
