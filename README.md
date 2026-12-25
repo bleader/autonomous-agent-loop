@@ -50,6 +50,10 @@ MODEL=<provider/model> ~/agent-loop/loop.sh
   the next task, then how long it took and its summary, and
   `chapter closed: @slug` when a chapter is ready for you. More detail in
   `JOURNAL.md` and `git log --stat`.
+- Commits: `git log --oneline` shows one short line per session, starting
+  with the chapter's slug, or `plan:` or `loop:` outside chapters. `Failed:`
+  and `Blocked:` mark sessions that didn't succeed. The commit body has the
+  full task and the summary.
 - Review: closed chapters (`[x]` in `CHAPTERS.md`) are finished; the loop
   won't touch them again. Read them with `mdbook serve book`.
 - Steer: write requests in `INBOX.md`, or edit `CHAPTERS.md`: reorder or

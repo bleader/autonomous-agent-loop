@@ -82,6 +82,7 @@ MAX_SESSIONS=1 run
 check "inbox cleared" '[[ ! -s INBOX.md ]]'
 check "backlog task untouched" "grep -qxF -- '- [ ] [write] a' BACKLOG.md"
 check "journaled" "grep -q 'process inbox' JOURNAL.md"
+check "plan prefix" '[[ $(git log -1 --format=%s) == "plan: process inbox" ]]'
 
 echo "# too many open tasks triggers a prune"
 setup "- [ ] [write] a" "- [ ] [write] b" "- [ ] [write] c"
@@ -136,7 +137,7 @@ setup "- [ ] [write] a"
 echo "new goal" > AGENTS.md
 MAX_SESSIONS=1 run
 check "edit kept" '[[ $(cat AGENTS.md) == "new goal" ]]'
-check "committed" "git log --format=%s | grep -qx 'human edits'"
+check "committed" "git log --format=%s | grep -qx 'loop: human edits'"
 
 echo "# a project prompt overrides the tool's and can add task types"
 setup "- [ ] [research] first" "- [ ] [dance] wiggle"
@@ -180,6 +181,7 @@ MAX_SESSIONS=10 run
 check "closed" "grep -qxF -- '- [x] alpha: why alpha?' CHAPTERS.md"
 check "its task ran" "grep -qxF -- '- [x] [research] @alpha look into it' BACKLOG.md"
 check "close task ran third" "sed -n 3p JOURNAL.md | grep -qF '[write] @alpha close chapter: why alpha?'"
+check "opening commit has the slug prefix" "git log --format=%s | grep -qxF 'alpha: open chapter: why alpha?'"
 check "closing announced" "grep -qE '^\[3/10\] chapter closed: @alpha$' logs/loop.out"
 check "then Finished" "tail -n 1 JOURNAL.md | grep -q 'project finished' && [[ \$(commits) == 6 ]]"
 check "exit 0" '[[ $status == 0 ]]'
@@ -253,6 +255,47 @@ setup
 printf -- '- [ ] a: qa\n- [ ] h: qh (human)\n- [ ] i: qi (human)\n' > CHAPTERS.md && git commit -qam chapters
 MAX_PROPOSED=1 MAX_SESSIONS=1 run
 check "human entries not counted" "! grep -q 'prune proposed' JOURNAL.md && grep -qF 'open chapter @a' JOURNAL.md"
+
+echo "# commits: short subject with a prefix, full task and summary in the body"
+setup "- [ ] [research] @a look (refs: notes/x.md)" "- [ ] [review] fix book build: boom" "- [ ] [write] @gone stray (refs: notes/y.md) again"
+echo "- [>] a: qa" > CHAPTERS.md && git commit -qam chapters
+MAX_SESSIONS=5 run
+check "prefixes and task descriptions" '[[ $(git log -5 --reverse --format=%s) == "loop: fix book build: boom
+loop: stray again
+a: look
+a: close chapter: qa
+loop: project finished" ]]'
+check "body" '[[ $(git log -1 --format=%b HEAD~2) == "- [ ] [research] @a look (refs: notes/x.md)
+
+line one
+line two
+line three" ]]'
+check "journal keeps the full task" "grep -qF '[research] @a look (refs: notes/x.md) — line one' JOURNAL.md"
+
+echo "# the reply's TITLE line becomes the subject and stays out of the summary"
+setup "- [ ] [write] titled work" "- [ ] [write] titled block" "- [ ] [write] empty title" "- [ ] [write] block me" "- [ ] [dance] wiggle" "- [ ] [write] crash"
+MAX_SESSIONS=6 run
+check "titles and outcomes" '[[ $(git log -6 --reverse --format=%s) == "loop: Compare the two
+loop: Blocked: Look for sources
+loop: empty title
+loop: Blocked: block me
+loop: Failed: wiggle
+loop: Failed: crash" ]]'
+check "summary is the 3 lines after the title" "head -n 1 JOURNAL.md | grep -q '— line one line two line three$'"
+check "no title in journal, output or bodies" "! grep -q TITLE JOURNAL.md logs/loop.out && ! git log --format=%b | grep -q TITLE"
+check "blocked after a title" "grep -qxF -- '- [!] [write] titled block' BACKLOG.md"
+check "blocked reason in the body" "git log --format=%b | grep -qx 'BLOCKED: no sources'"
+check "failure in the body" "git log -1 --format=%b | grep -q 'agent failed (exit 1'"
+
+echo "# subjects fit in 72 characters, cut at a word, whatever the locale"
+setup "- [ ] [write] overlong title" "- [ ] [write] $(printf 'x%.0s' {1..66})" "- [ ] [write] $(printf 'é%.0s' {1..100})" "- [ ] [write] $(printf 'x%.0s' {1..62}) fits not" "- [ ] [write] crash $(printf 'y%.0s' {1..100})"
+LC_ALL=C MAX_SESSIONS=5 run
+check "cut subjects" '[[ $(git log -5 --reverse --format=%s) == "loop: Compare how agents keep notes in plain files with how others...
+loop: $(printf "x%.0s" {1..66})
+loop: $(printf "é%.0s" {1..63})...
+loop: $(printf "x%.0s" {1..62})...
+loop: Failed: crash..." ]]'
+check "none over 72" "! git log --format=%s | LC_ALL=C.UTF-8 grep -qE '^.{73}'"
 
 echo "# init creates a project the loop accepts once AGENTS.md is filled in"
 cd "$(mktemp -d)" || exit 1

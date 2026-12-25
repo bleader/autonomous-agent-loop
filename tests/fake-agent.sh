@@ -8,6 +8,10 @@ printf 'Let me check the backlog. I must write BLOCKED if stuck.' >&3
 case $task in
   *"process inbox"*) : > INBOX.md; echo "inbox processed" ;;
   *"prune backlog"*) sed -i '/^- \[ \]/d' BACKLOG.md; echo "pruned" ;;
+  *"overlong title"*) echo "TITLE: Compare how agents keep notes in plain files with how others use a database"; echo "ok" ;;
+  *"titled block"*) printf '    TITLE: Look for sources\nBLOCKED: no sources\n' ;;
+  *"titled"*) printf 'TITLE:  Compare the two  \n\nline one\nline two\nline three\nline four\n' ;;
+  *"empty title"*) printf 'TITLE:\nline one\n' ;;
   *"block me"*) echo "BLOCKED: no sources" ;;
   *crash*) echo "boom" >&2; exit 1 ;;
   *"touch protected"*) echo hacked >> AGENTS.md; echo "edited" ;;

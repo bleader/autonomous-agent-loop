@@ -36,7 +36,23 @@ touch notes/INDEX.md
 
 journal() { echo "$(date '+%Y-%m-%d %H:%M') $*" >> JOURNAL.md; }
 
-commit() { git add -A && git commit -qm "$1"; }
+# subject PREFIX TITLE: a commit subject of at most 72 characters
+subject() {
+  # count characters, not bytes, even when the loop runs in the C locale
+  local LC_ALL=C.UTF-8
+  local s="$1: $2" cut
+  if (( ${#s} > 72 )); then
+    cut=${s:0:70}
+    cut=${cut% *}
+    # no space in the title to cut at
+    (( ${#cut} > ${#1} + 1 && ${#cut} < 70 )) || cut=${s:0:69}
+    s=$cut...
+  fi
+  echo "$s"
+}
+
+# commit PREFIX TITLE [BODY]
+commit() { git add -A && git commit -qm "$(subject "$1" "$2")" ${3:+-m "$3"}; }
 
 # prompt_file TYPE: the project's own prompt if it has one, else the tool's
 prompt_file() {
@@ -163,14 +179,14 @@ check_book() {
 n=0 fails=0 task_fails=0 last_failed=
 while (( n++ < MAX_SESSIONS )); do
   [[ -e STOP ]] && { echo "STOP file found, exiting"; break; }
-  git add -A && { git diff --cached --quiet || git commit -qm "human edits"; }
+  git add -A && { git diff --cached --quiet || commit loop "human edits"; }
 
   update_chapters
   task=$(pick_task)
   if [[ -z $task ]]; then
     echo "project finished: every chapter closed, none proposed"
     journal "project finished"
-    commit "project finished"
+    commit loop "project finished"
     break
   fi
   msg=${task#- \[ \] }
@@ -178,11 +194,18 @@ while (( n++ < MAX_SESSIONS )); do
   opening= closing=
   [[ $msg =~ ^\[plan\]\ open\ chapter\ @([a-z0-9-]+): ]] && opening=${BASH_REMATCH[1]}
   [[ $msg =~ ^\[write\]\ @([a-z0-9-]+)\ close\ chapter: ]] && closing=${BASH_REMATCH[1]}
+  slug=$opening
+  [[ $msg =~ ^\[[a-z]+\]\ @([a-z0-9-]+)(\ |$) ]] && slug=${BASH_REMATCH[1]}
+  if [[ $slug ]] && grep -q "^- \[.\] $slug:" CHAPTERS.md; then prefix=$slug
+  elif [[ $type == plan ]]; then prefix=plan
+  else prefix=loop; fi
+  desc=$(sed -E 's/^\[[^]]*\] *//; s/^@[a-z0-9-]+( |$)//; s/^open chapter @[a-z0-9-]+:/open chapter:/; s/ *\(refs:[^)]*\)?//' <<< "$msg")
+  desc=${desc:-$msg}
   status "tasks: $(grep -c '^- \[x\]' BACKLOG.md) done, $(grep -c "$OPEN" BACKLOG.md) open, $(grep -c '^- \[!\]' BACKLOG.md) blocked | chapters: $(chapters x | wc -l) closed, $(chapters '[>~]' | wc -l) open, $(chapters ' ' | wc -l) proposed | next: $msg"
   if [[ $type == common || ! -f $(prompt_file "$type") ]]; then
     mark "$task" F
     journal "$msg — unknown task type"
-    commit "$msg"
+    commit "$prefix: Failed" "$desc" "$task"$'\n\nunknown task type'
     continue
   fi
 
@@ -194,8 +217,14 @@ while (( n++ < MAX_SESSIONS )); do
     < "$log.prompt" > "$log.out" 2> "$log.err"
   rc=$?
   # the summary comes from REPLY.txt: maki's chat output runs all messages together
+  title= outcome=
   if [[ -s REPLY.txt ]]; then
-    summary=$(grep -v '^[[:space:]]*$' REPLY.txt | head -n 3)
+    summary=$(sed 's/^[[:space:]]*//; /^$/d' REPLY.txt | head -n 4)
+    if [[ $summary == TITLE:* ]]; then
+      read -r title <<< "${summary#TITLE:}"
+      summary=$(tail -n +2 <<< "$summary")
+    fi
+    summary=$(head -n 3 <<< "$summary")
   else
     summary="(no REPLY.txt) $(tail -c 200 "$log.out")"
   fi
@@ -203,6 +232,7 @@ while (( n++ < MAX_SESSIONS )); do
   restore_protected "$log"
 
   if (( rc != 0 )); then
+    outcome=": Failed"
     fails=$((fails + 1))
     [[ $task == "$last_failed" ]] && task_fails=$((task_fails + 1)) || task_fails=1
     last_failed=$task
@@ -210,7 +240,12 @@ while (( n++ < MAX_SESSIONS )); do
     if (( task_fails >= 3 )); then mark "$task" F; summary+=", 3rd failure: failed"; fi
   else
     fails=0 task_fails=0 last_failed=
-    if grep -q '^BLOCKED' <<< "$summary"; then mark "$task" '!'; else mark "$task" x; fi
+    if grep -q '^BLOCKED' <<< "$summary"; then
+      mark "$task" '!'
+      outcome=": Blocked"
+    else
+      mark "$task" x
+    fi
     # the chapter opens whatever the reply: one that found nothing still closes
     [[ $opening ]] && set_chapter "$opening" '>'
     [[ $closing ]] && set_chapter "$closing" x
@@ -218,7 +253,7 @@ while (( n++ < MAX_SESSIONS )); do
   [[ $type == write || $type == plan ]] && check_book
 
   journal "$msg — ${summary//$'\n'/ }"
-  commit "$msg"
+  commit "$prefix$outcome" "${title:-$desc}" "$task"$'\n\n'"$summary"
   took=$((SECONDS - start))
   status "finished in $((took / 60))m$(printf '%02d' $((took % 60)))s: ${summary//$'\n'/ }"
   [[ $closing ]] && (( rc == 0 )) && status "chapter closed: @$closing"

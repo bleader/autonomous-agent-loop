@@ -197,10 +197,11 @@ notes index. Rules that keep every session small:
   format, only for the task's own Chapter, tagged with its `@slug`.
 - A question beyond the task's Chapter is proposed as a Chapter at the end
   of `CHAPTERS.md`, never queued as a task.
-- The last step writes `REPLY.txt` in the project root: a summary of 3 lines
-  or fewer. Chat output is not used, because maki's text output runs all of
-  a session's messages together on one line (seen in the first live run).
-- If the task cannot be finished, `REPLY.txt` starts with `BLOCKED: <reason>`.
+- The last step writes `REPLY.txt` in the project root: a `TITLE: <text>`
+  line for the commit subject, then a summary of 3 lines or fewer. Chat
+  output is not used, because maki's text output runs all of a session's
+  messages together on one line (seen in the first live run).
+- If the task cannot be finished, the summary starts with `BLOCKED: <reason>`.
 - Never change a marker in `BACKLOG.md` or `CHAPTERS.md`, edit a Closed
   Chapter, edit `JOURNAL.md`, run git, use maki's memory tool, ask
   questions, or touch human-owned files.
@@ -254,7 +255,7 @@ placeholder.
 ### One iteration
 
 1. Stop if a `STOP` file exists or `MAX_SESSIONS` is reached.
-   Then commit any uncommitted changes as `human edits`, so edits made
+   Then commit any uncommitted changes as `loop: human edits`, so edits made
    between sessions are recorded and become the baseline that step 7
    restores to.
 2. Update Chapters: Open Chapters over budget become Wrapping up (journal
@@ -283,7 +284,8 @@ placeholder.
 6. Remove any stale `REPLY.txt`, then run
    `timeout $SESSION_TIMEOUT $AGENT_CMD -p --yolo -m $MODEL --max-turns $MAX_TURNS < prompt`,
    with stdout to `logs/<timestamp>-<n>.out` and stderr to `.err`. The
-   summary is the first 3 non-empty lines of `REPLY.txt`, which is then moved
+   title is the text of the `TITLE:` line if `REPLY.txt` starts with one; the
+   summary is the first 3 other non-empty lines. The file is then moved
    to `logs/<timestamp>-<n>.reply` (so it is never committed). Without
    `REPLY.txt`, the summary is `(no REPLY.txt)` followed by the last 200
    characters of stdout.
@@ -301,12 +303,27 @@ placeholder.
    is installed, run `mdbook build book`. On failure, append
    `- [ ] [review] fix book build: <first error line>` to the backlog.
 10. Append `YYYY-MM-DD HH:MM <task> — <summary>` to `JOURNAL.md`.
-11. `git add -A && git commit -m "<task>"`. Every session makes exactly one
-    commit.
+11. Commit everything (see Commits). Every session makes exactly one commit.
 
 Marking a task finds the first line that matches the task line exactly (fixed
 string, awk) and swaps its state marker. Synthetic tasks aren't in the
 backlog, so marking them does nothing.
+
+### Commits
+
+The subject is `<prefix>: <title>`, at most 72 characters, cut at a word
+with `...` when longer (inside the word if the title has no space).
+
+- Prefix: the slug if the task has one of a Chapter in `CHAPTERS.md`,
+  opening and closing included; otherwise `plan` for plan tasks and `loop`
+  for everything else (book build fixes, stray tasks, `human edits`,
+  `project finished`).
+- Title: the session's `TITLE:` line, or without one the task description
+  without marker, type, slug and refs. `Failed:` or `Blocked:` goes before
+  it when the session failed or was blocked.
+- Body: the full task line, then the summary.
+
+Nothing reads commit messages: the loop's own records are in `JOURNAL.md`.
 
 Progress on stdout, two lines per session (three when a Chapter closes), cut
 to 120 characters (the full text is in `JOURNAL.md`):
@@ -387,7 +404,7 @@ text. Plain bash, one `check` helper, no framework. It covers:
 - follow-up tasks appended by the agent survive marking;
 - edits to `AGENTS.md` are reverted, with a journal warning and a saved diff;
 - prompt files created by a session are removed, with a saved diff;
-- uncommitted human edits are committed as `human edits`, not reverted;
+- uncommitted human edits are committed as `loop: human edits`, not reverted;
 - project prompts override the tool's and can add task types;
 - 3 consecutive failures on a task → `[F]`; 5 overall → exit 1;
 - `STOP` file and `MAX_SESSIONS` stop the loop with exit 0;
@@ -397,6 +414,8 @@ text. Plain bash, one `check` helper, no framework. It covers:
   accepts it once filled in;
 - progress lines show session number, task and Chapter counts, next task,
   duration and summary, and never exceed 120 characters;
+- commit subjects: prefix, title from the reply or the task, `Failed:` and
+  `Blocked:`, never over 72 characters; full task and summary in the body;
 - exactly one commit and one journal line per session.
 
 **Prompts:** live smoke run on the research machine with its local model, on

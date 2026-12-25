@@ -55,6 +55,12 @@ already in CHAPTERS.md.
 
 ## Last step: REPLY.txt
 
-Finish by writing REPLY.txt in the project root: at most 3 lines saying what
-you did and which files changed. If you couldn't finish, its first line is
-`BLOCKED: <reason>`. Nothing reads your chat messages, only this file.
+Finish by writing REPLY.txt in the project root. Its first line is a title
+for the commit: the result of your work, not the task, in at most 50
+characters, without the chapter's slug:
+
+    TITLE: Files beat databases for small agents
+
+Then at most 3 lines saying what you did and which files changed. If you
+couldn't finish, the line right after the title is `BLOCKED: <reason>`.
+Nothing reads your chat messages, only this file.
