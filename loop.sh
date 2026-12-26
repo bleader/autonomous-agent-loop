@@ -37,7 +37,8 @@ for f in AGENTS.md BACKLOG.md CHAPTERS.md INBOX.md JOURNAL.md; do
 done
 
 # field NAME: value of a field at the top of the Brief, before its first ## heading
-field() { sed -nE "/^## /q; s/^$1:[[:space:]]*(.*[^[:space:]])?[[:space:]]*$/\1/p" AGENTS.md | head -n 1; }
+# (one s/// with an optional group keeps the leading space with musl, on Alpine)
+field() { sed -nE "/^## /q; /^$1:/{s/^$1:[[:space:]]*//; s/[[:space:]]*\$//; p;}" AGENTS.md | head -n 1; }
 
 # a title field opts the project in to the generated parts of the book
 titled=
@@ -372,6 +373,10 @@ while (( n++ < MAX_SESSIONS )); do
 
   update_chapters
   task=$(pick_task)
+  if [[ -z $task ]] && (( fails > 0 )); then
+    echo "nothing left to run, but the last session failed: see JOURNAL.md, then set its task back to [ ]" >&2
+    exit 1
+  fi
   if [[ -z $task ]]; then
     echo "project finished: every chapter closed, none proposed"
     journal "project finished"
@@ -407,12 +412,13 @@ while (( n++ < MAX_SESSIONS )); do
   log=logs/$(date +%Y%m%d-%H%M%S)-$n
   build_prompt > "$log.prompt"
   rm -f REPLY.txt
+  before=$(git add -A && git write-tree)
   start=$SECONDS
   timeout "$SESSION_TIMEOUT" "$AGENT_CMD" -p --yolo -m "$MODEL" --max-turns "$MAX_TURNS" \
     < "$log.prompt" > "$log.out" 2> "$log.err"
   rc=$?
   # the summary comes from REPLY.txt: maki's chat output runs all messages together
-  title= outcome=
+  title= outcome= replied=1
   if [[ -s REPLY.txt ]]; then
     summary=$(sed 's/^[[:space:]]*//; /^$/d' REPLY.txt | head -n 4)
     if [[ $summary == TITLE:* ]]; then
@@ -422,17 +428,25 @@ while (( n++ < MAX_SESSIONS )); do
     summary=$(head -n 3 <<< "$summary")
   else
     summary="(no REPLY.txt) $(tail -c 200 "$log.out")"
+    replied=
   fi
   [[ -e REPLY.txt ]] && mv REPLY.txt "$log.reply"
+  failure=
+  if (( rc != 0 )); then
+    failure="agent failed (exit $rc, see $log.err)"
+  elif [[ ! $replied && $(git add -A && git write-tree) == "$before" ]]; then
+    # maki can exit 0 on an API error
+    failure="agent failed: no REPLY.txt and no file changed: $(tail -c 200 "$log.out")"
+  fi
   keep_conclusions
   restore_protected "$log"
 
-  if (( rc != 0 )); then
+  if [[ $failure ]]; then
     outcome=": Failed" findings=
     fails=$((fails + 1))
     [[ $task == "$last_failed" ]] && task_fails=$((task_fails + 1)) || task_fails=1
     last_failed=$task
-    summary="agent failed (exit $rc, see $log.err)"
+    summary=$failure
     if (( task_fails >= 3 )); then mark "$task" F; summary+=", 3rd failure: failed"; fi
   else
     fails=0 task_fails=0 last_failed=
@@ -451,13 +465,13 @@ while (( n++ < MAX_SESSIONS )); do
   [[ $type == write || $type == plan ]] && check_book
 
   journal "$msg — ${summary//$'\n'/ }"
-  [[ $closing ]] && (( rc == 0 )) && journal "chapter closed: @$closing"
+  [[ $closing && ! $failure ]] && journal "chapter closed: @$closing"
   [[ $findings ]] && journal "conclusions updated"
   write_introduction
   commit "$prefix$outcome" "${title:-$desc}" "$task"$'\n\n'"$summary"
   took=$((SECONDS - start))
   status "finished in $((took / 60))m$(printf '%02d' $((took % 60)))s: ${summary//$'\n'/ }"
-  [[ $closing ]] && (( rc == 0 )) && status "chapter closed: @$closing"
+  [[ $closing && ! $failure ]] && status "chapter closed: @$closing"
   (( fails >= 5 )) && { echo "5 consecutive agent failures, exiting" >&2; exit 1; }
 done
 exit 0

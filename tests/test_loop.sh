@@ -65,6 +65,22 @@ MAX_SESSIONS=1 run
 check "done" "grep -qxF -- '- [x] [write] no reply' BACKLOG.md"
 check "journaled" "grep -q '(no REPLY.txt) .*Let me check' JOURNAL.md"
 
+echo "# a session that leaves no reply and changes nothing failed, whatever its exit status"
+setup "- [ ] [plan] api error" "- [ ] [write] after"
+MAX_SESSIONS=1 run
+check "task still open" "grep -qxF -- '- [ ] [plan] api error' BACKLOG.md"
+check "journaled with the agent's output" "grep -q 'no REPLY.txt and no file changed.*token expired' JOURNAL.md"
+check "Failed in the subject" "git log -1 --format=%s | grep -q '^plan: Failed: api error$'"
+MAX_SESSIONS=4 run
+check "failed after 3 more, the next task runs" "grep -qxF -- '- [F] [plan] api error' BACKLOG.md && grep -qxF -- '- [x] [write] after' BACKLOG.md"
+
+echo "# failing on the last task isn't Finished"
+setup "- [ ] [plan] api error"
+MAX_SESSIONS=9 run
+check "not Finished" "! grep -q 'project finished' JOURNAL.md logs/loop.out"
+check "says why" "grep -q 'last session failed' logs/loop.out"
+check "exit 1, nothing left uncommitted" '[[ $status == 1 && -z $(git status --porcelain) ]]'
+
 echo "# unknown type is failed without running the agent"
 setup "- [ ] [dance] wiggle"
 MAX_SESSIONS=1 run

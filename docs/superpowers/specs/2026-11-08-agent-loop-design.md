@@ -201,7 +201,7 @@ Lifecycle, every transition made by `loop.sh`:
 2. **Open.** When fewer than `MAX_CHAPTERS` are open, the loop runs
    `[plan] open chapter @slug: <question>` for the first Proposed Chapter.
    That session creates `index.md` (question at the top), adds the Chapter
-   to `SUMMARY.md` and queues at most 3 research tasks. When it exits 0 the
+   to `SUMMARY.md` and queues at most 3 research tasks. Unless it fails, the
    Chapter is `[>]`, whatever its reply: a Chapter whose opening found
    nothing still closes, with an empty answer.
 3. **Wrapping up.** Before each pick, an Open Chapter that used
@@ -212,7 +212,7 @@ Lifecycle, every transition made by `loop.sh`:
    `[write] @slug close chapter: <question>`. The prompt lists the
    Chapter's Blocked, Failed and Dropped tasks; the session rewrites
    `index.md` with the question, a one-paragraph answer, its sections, and
-   open questions. When it exits 0 the Chapter is `[x]`. Open tasks later
+   open questions. Unless it fails, the Chapter is `[x]`. Open tasks later
    tagged with it are Dropped, and its files are restored if a session
    edits them, except in a `fix book build` review.
 
@@ -381,10 +381,11 @@ versions and goes on.
    changed, deleted or created any, saving the session's diff to
    `logs/<timestamp>-<n>.protected.diff` first.
 8. Handle the result:
-   - non-zero exit → leave the task open, count a failure;
+   - non-zero exit, or no `REPLY.txt` and no file changed → the session
+     failed: leave the task open, count a failure;
    - summary has a line starting with `BLOCKED` → mark `[!]`;
    - otherwise → mark `[x]`;
-   - on exit 0, an open chapter task makes its Chapter `[>]`, a close
+   - if it didn't fail, an open chapter task makes its Chapter `[>]`, a close
      chapter task makes it `[x]`.
 9. After `write` and `plan` sessions, if `book/book.toml` exists and `mdbook`
    is installed, run `mdbook build book`. On failure, append
@@ -428,7 +429,8 @@ to 120 characters (the full text is in `JOURNAL.md`):
 ```
 
 Exit status: 0 when the loop stops on Finished, `STOP` or `MAX_SESSIONS`; 1
-after 5 consecutive agent failures or when a startup check fails.
+after 5 consecutive agent failures, when a startup check fails, or when
+nothing is left to pick but the last session failed: that isn't Finished.
 
 ## Usage
 
@@ -454,7 +456,7 @@ conflicts.
 
 | Failure | Handling |
 |---|---|
-| Agent crash or timeout | Task stays open. 3 consecutive failures on the same task → mark `[F]`. 5 consecutive failures overall → exit 1 (model server likely down). |
+| Agent crash or timeout, or an agent that exits 0 with no `REPLY.txt` and no file changed (maki on an API error) | Task stays open. 3 consecutive failures on the same task → mark `[F]`. 5 consecutive failures overall → exit 1 (model server likely down). |
 | Session edits, deletes or creates files under `AGENTS.md`, `prompts/`, the generated Introduction or a Closed Chapter | Each changed file is restored from HEAD (or removed if new), the diff is saved in `logs/`, a warning goes to the journal, then the commit. |
 | Session edits the tool repo through an absolute path | Not guarded: the tool lives outside the project. `git status` in the tool repo shows it. |
 | Other damage | Limited to one commit; the human runs `git revert`. |
@@ -463,7 +465,7 @@ conflicts.
 | Backlog grows out of control | Synthetic prune plan when open tasks > `MAX_OPEN` (safety net; budgets should keep it small). |
 | write→review ping-pong | Each section gets one review, which queues nothing (prompt rule); the Chapter budget bounds the rest. |
 | Session forgets the `@slug` | The task runs as a stray task before Chapter tasks and counts toward no budget (prompt rule only). |
-| Model doesn't write `REPLY.txt` | The task counts as done; the journal line starts with `(no REPLY.txt)` and shows the end of the chat output, so the human notices. `BLOCKED` is only read from `REPLY.txt`, never from chat output, which mentions it in passing. |
+| Model doesn't write `REPLY.txt` | If the session changed files, the task counts as done; the journal line starts with `(no REPLY.txt)` and shows the end of the chat output, so the human notices. `BLOCKED` is only read from `REPLY.txt`, never from chat output, which mentions it in passing. |
 | Session runs too long | `--max-turns` and `SESSION_TIMEOUT` cap it. |
 
 Deliberately left out: retry with backoff (the next iteration is the retry).
@@ -480,7 +482,8 @@ text. Plain bash, one `check` helper, no framework. It covers:
 - the summary comes from `REPLY.txt`, never from chat output (the fake agent
   mimics maki: messages run together and mention `BLOCKED` in passing);
   `REPLY.txt` is moved to `logs/` and never committed;
-- a session without `REPLY.txt` is done, journaled with `(no REPLY.txt)`;
+- a session without `REPLY.txt` is done, journaled with `(no REPLY.txt)`, if
+  it changed files, else it failed; a last task that fails isn't Finished;
 - unknown type → `[F]` without running the agent;
 - non-empty inbox → plan session first;
 - more than `MAX_OPEN` open tasks → prune plan;

@@ -26,7 +26,8 @@ case $task in
   *"touch introduction"*) echo hacked >> book/src/introduction.md; echo "edited" ;;
   *"touch protected"*) echo hacked >> AGENTS.md; echo "edited" ;;
   *"override prompt"*) mkdir -p prompts; echo sneaky > prompts/review.md; echo "edited" ;;
-  *"no reply"*) ;;
+  *"api error"*) printf 'API error (400): token expired' >&3; rm REPLY.txt ;;
+  *"no reply"*) echo "a note" > notes/new.md ;;
   *"add followup"*) echo "- [ ] [write] followup task" >> BACKLOG.md; echo "added" ;;
   *"open chapter"*)
     slug=$(sed -nE 's/.*@([a-z0-9-]+).*/\1/p' <<< "$task")
